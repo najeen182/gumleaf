@@ -1,0 +1,65 @@
+// Package config builds update policies from compose labels and gumleaf.yml.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+
+	"github.com/najeen182/gumleaf/internal/domain"
+)
+
+// Label keys read from a compose service.
+const (
+	LabelPrefix     = "gumleaf."
+	LabelStrategy   = LabelPrefix + "strategy"
+	LabelConstraint = LabelPrefix + "constraint"
+	LabelAllowTags  = LabelPrefix + "allow-tags"
+)
+
+// maxPatternLen keeps user supplied regexes small; RE2 is linear but a huge
+// pattern still costs memory on every check.
+const maxPatternLen = 256
+
+// ErrNotManaged means the service has no gumleaf labels and should be left alone.
+var ErrNotManaged = errors.New("service not managed by gumleaf")
+
+var knownStrategies = map[domain.Strategy]bool{
+	domain.StrategySemver: true,
+}
+
+// PolicyFromLabels reads a Policy from a service's labels.
+func PolicyFromLabels(labels map[string]string) (domain.Policy, error) {
+	raw, ok := labels[LabelStrategy]
+	if !ok {
+		return domain.Policy{}, ErrNotManaged
+	}
+	strategy := domain.Strategy(raw)
+	if !knownStrategies[strategy] {
+		return domain.Policy{}, fmt.Errorf("unknown strategy %q", raw)
+	}
+
+	allow, err := compilePattern(labels[LabelAllowTags])
+	if err != nil {
+		return domain.Policy{}, err
+	}
+	return domain.Policy{
+		Strategy:   strategy,
+		Constraint: labels[LabelConstraint],
+		AllowTags:  allow,
+	}, nil
+}
+
+func compilePattern(pattern string) (*regexp.Regexp, error) {
+	if pattern == "" {
+		return nil, nil
+	}
+	if len(pattern) > maxPatternLen {
+		return nil, fmt.Errorf("%s longer than %d characters", LabelAllowTags, maxPatternLen)
+	}
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", LabelAllowTags, err)
+	}
+	return re, nil
+}
