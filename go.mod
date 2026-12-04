@@ -4,6 +4,8 @@ go 1.25.0
 
 require github.com/Masterminds/semver/v3 v3.5.0
 
+require go.yaml.in/yaml/v3 v3.0.6
+
 require (
 	github.com/docker/cli v29.7.2+incompatible // indirect
 	github.com/docker/docker-credential-helpers v0.9.3 // indirect

@@ -1,0 +1,23 @@
+# production stack
+services:
+  web:
+    image: nginx:1.27.0 # pinned for the TLS fix
+    labels:
+      gumleaf.strategy: semver
+      gumleaf.constraint: "~1.27"
+    ports:
+      - "80:80"
+
+  api:
+    image: "ghcr.io/example/api:2.4.1"
+    environment:
+      LOG_LEVEL: info
+
+  worker:
+    build: ./worker
+
+  cache:
+    image: 'redis:7.2.4'
+    labels:
+      - gumleaf.strategy=semver
+      - gumleaf.allow-tags=^\d+\.\d+\.\d+$$
