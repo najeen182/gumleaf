@@ -9,12 +9,19 @@ import (
 	"github.com/najeen182/gumleaf/internal/domain"
 )
 
-// Label keys read from a compose service.
+// Policy keys, used as label suffixes and as keys in the project file.
+const (
+	KeyStrategy   = "strategy"
+	KeyConstraint = "constraint"
+	KeyAllowTags  = "allow-tags"
+)
+
+// Label names read from a compose service.
 const (
 	LabelPrefix     = "gumleaf."
-	LabelStrategy   = LabelPrefix + "strategy"
-	LabelConstraint = LabelPrefix + "constraint"
-	LabelAllowTags  = LabelPrefix + "allow-tags"
+	LabelStrategy   = LabelPrefix + KeyStrategy
+	LabelConstraint = LabelPrefix + KeyConstraint
+	LabelAllowTags  = LabelPrefix + KeyAllowTags
 )
 
 // maxPatternLen keeps user supplied regexes small; RE2 is linear but a huge
