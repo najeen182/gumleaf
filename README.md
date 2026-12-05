@@ -69,19 +69,31 @@ services:
 gumleaf needs a `gumleaf.yml`:
 
 ```yaml
-repository:
-  url: https://github.com/you/deploy.git
-  branch: main               # default
-  auth:
-    token_env: GIT_TOKEN     # or token_file, or ssh_key_file
-compose_files:
-  - stacks/web/docker-compose.yml
-  - stacks/monitoring/docker-compose.yml
+repositories:
+  - url: https://github.com/you/deploy.git
+    branch: main                 # default
+    auth:
+      token_env: GIT_TOKEN       # or token_file, or ssh_key_file
+    compose_files:
+      - stacks/web/docker-compose.yml
+      - stacks/monitoring/docker-compose.yml
+
+  - url: git@gitlab.com:you/apps.git
+    auth:
+      ssh_key_file: /run/secrets/apps_key
+    compose_files:
+      - api/docker-compose.yml
+
 author:
   name: gumleaf
   email: gumleaf@example.com
-interval: 5m                 # default, minimum 1m
+interval: 5m                     # default, minimum 1m
 ```
+
+One gumleaf can watch as many repositories as you like, each with its own
+credentials. Every repo is named after the last part of its URL (`deploy`,
+`apps`), which shows up in the logs. Set `name:` yourself if two URLs end the
+same way. An image used in several repos is looked up once per check.
 
 Then run it next to your other services:
 
@@ -117,14 +129,17 @@ Host keys are always checked.
 
 ## How it works
 
-Every interval gumleaf fetches the repo and resets its own clone to the remote
+Every interval gumleaf fetches each repo and resets its own clone to the remote
 branch. For each managed service it lists tags from the registry and picks
 the next one. Then it makes one commit per changed compose file and pushes.
 If the push loses a race with someone else, the commit is dropped and
-retried on the next run.
+retried on the next run. A repo that fails (expired token, host down) is
+logged and skipped; the others carry on.
 
 ## Limitations
 
+- Every repository has to be reachable when gumleaf starts. If a first clone
+  fails, gumleaf exits and your restart policy brings it back.
 - Image tags with variables (`nginx:${TAG}`) are skipped.
 - A digest pinned next to a tag (`nginx:1.27@sha256:...`) is dropped on bump.
 - Docker Hub limits anonymous requests. Log in if you watch many images.

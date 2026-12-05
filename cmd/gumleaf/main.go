@@ -84,6 +84,6 @@ func runCommand(args []string) error {
 	if *once {
 		return updater.RunOnce(ctx)
 	}
-	updater.Log.Info("gumleaf started", "version", version, "interval", cfg.Interval, "files", len(cfg.ComposeFiles))
+	updater.Log.Info("gumleaf started", "version", version, "interval", cfg.Interval, "repositories", len(cfg.Repositories))
 	return updater.Run(ctx, cfg.Interval)
 }
