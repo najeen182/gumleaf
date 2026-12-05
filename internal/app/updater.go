@@ -14,7 +14,7 @@ type TagLister interface {
 	Tags(ctx context.Context, repository string) ([]string, error)
 }
 
-// Repo is the Git checkout that holds the compose files.
+// Repo is a Git checkout that holds compose files.
 type Repo interface {
 	Sync(ctx context.Context) error
 	ReadFile(path string) ([]byte, error)
@@ -22,26 +22,31 @@ type Repo interface {
 	CommitAndPush(ctx context.Context, message string, paths ...string) (string, error)
 }
 
+// Target is one repository and the compose files to watch in it.
+type Target struct {
+	Name  string
+	Repo  Repo
+	Files []string
+}
+
 // Updater finds newer images for compose services and commits the bumps.
 type Updater struct {
-	Repo     Repo
+	Targets  []Target
 	Registry TagLister
-	Files    []string
 	Log      *slog.Logger
 	// DryRun logs what would change without writing or pushing.
 	DryRun bool
 }
 
-// RunOnce syncs the repository and checks every compose file. A broken file
-// does not stop the others; all errors are returned together.
+// RunOnce checks every repository. A broken repository or file does not stop
+// the others; all errors are returned together.
 func (u *Updater) RunOnce(ctx context.Context) error {
-	if err := u.Repo.Sync(ctx); err != nil {
-		return fmt.Errorf("sync repository: %w", err)
-	}
+	tags := newTagCache(u.Registry)
 	var errs []error
-	for _, path := range u.Files {
-		if err := u.processFile(ctx, path); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", path, err))
+	for _, target := range u.Targets {
+		j := job{repo: target.Repo, tags: tags, log: u.Log.With("repo", target.Name), dryRun: u.DryRun}
+		if err := j.run(ctx, target.Files); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", target.Name, err))
 		}
 	}
 	return errors.Join(errs...)

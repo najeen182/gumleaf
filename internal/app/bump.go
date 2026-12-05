@@ -19,7 +19,7 @@ type Bump struct {
 }
 
 // bumpImages returns data with every managed service moved to its next image.
-func (u *Updater) bumpImages(ctx context.Context, data []byte, overrides config.Overrides) ([]byte, []Bump, error) {
+func (j job) bumpImages(ctx context.Context, data []byte, overrides config.Overrides) ([]byte, []Bump, error) {
 	services, err := compose.Parse(data)
 	if err != nil {
 		return nil, nil, err
@@ -28,7 +28,7 @@ func (u *Updater) bumpImages(ctx context.Context, data []byte, overrides config.
 	var bumps []Bump
 	var errs []error
 	for _, svc := range services {
-		next, found, err := u.nextImage(ctx, svc, overrides[svc.Name])
+		next, found, err := j.nextImage(ctx, svc, overrides[svc.Name])
 		if errors.Is(err, config.ErrNotManaged) {
 			continue
 		}
@@ -47,7 +47,7 @@ func (u *Updater) bumpImages(ctx context.Context, data []byte, overrides config.
 }
 
 // nextImage resolves the image svc should move to, if any.
-func (u *Updater) nextImage(ctx context.Context, svc compose.Service, override map[string]string) (string, bool, error) {
+func (j job) nextImage(ctx context.Context, svc compose.Service, override map[string]string) (string, bool, error) {
 	policy, err := config.PolicyFromLabels(config.MergeOverrides(svc.Labels, override))
 	if err != nil {
 		return "", false, err
@@ -57,7 +57,7 @@ func (u *Updater) nextImage(ctx context.Context, svc compose.Service, override m
 	}
 
 	repository, tag := domain.SplitImage(svc.Image)
-	tags, err := u.Registry.Tags(ctx, repository)
+	tags, err := j.tags.Tags(ctx, repository)
 	if err != nil {
 		return "", false, err
 	}

@@ -17,9 +17,10 @@ type fakeRepo struct {
 	files   map[string]string
 	commits []commit
 	synced  int
+	syncErr error
 }
 
-func (r *fakeRepo) Sync(context.Context) error { r.synced++; return nil }
+func (r *fakeRepo) Sync(context.Context) error { r.synced++; return r.syncErr }
 
 func (r *fakeRepo) ReadFile(path string) ([]byte, error) {
 	data, ok := r.files[path]
@@ -39,24 +40,36 @@ func (r *fakeRepo) CommitAndPush(_ context.Context, message string, paths ...str
 	return fmt.Sprintf("hash%d", len(r.commits)), nil
 }
 
-type fakeRegistry map[string][]string
+// fakeRegistry serves fixed tags and counts lookups per repository.
+type fakeRegistry struct {
+	tags  map[string][]string
+	calls map[string]int
+}
 
-func (f fakeRegistry) Tags(_ context.Context, repository string) ([]string, error) {
-	tags, ok := f[repository]
+func newRegistry() *fakeRegistry {
+	return &fakeRegistry{
+		tags: map[string][]string{
+			"nginx": {"1.27.0", "1.27.3", "1.28.0"},
+			"redis": {"7.2.4", "7.2.5", "7.4.0-alpine"},
+		},
+		calls: map[string]int{},
+	}
+}
+
+func (f *fakeRegistry) Tags(_ context.Context, repository string) ([]string, error) {
+	f.calls[repository]++
+	tags, ok := f.tags[repository]
 	if !ok {
 		return nil, fmt.Errorf("repository %s not found", repository)
 	}
 	return tags, nil
 }
 
+// newUpdater wires one repository holding files.
 func newUpdater(repo *fakeRepo, files ...string) *Updater {
 	return &Updater{
-		Repo: repo,
-		Registry: fakeRegistry{
-			"nginx": {"1.27.0", "1.27.3", "1.28.0"},
-			"redis": {"7.2.4", "7.2.5", "7.4.0-alpine"},
-		},
-		Files: files,
-		Log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Targets:  []Target{{Name: "deploy", Repo: repo, Files: files}},
+		Registry: newRegistry(),
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 }
