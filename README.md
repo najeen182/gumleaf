@@ -1,0 +1,139 @@
+# gumleaf
+
+Keeps the image tags in your `docker-compose.yml` files up to date by
+committing to Git, the way Argo CD Image Updater does for Kubernetes.
+
+Koalas only eat fresh gum leaves. gumleaf does the same for your images.
+
+## Why
+
+I run a handful of servers with plain Docker Compose and keep the compose
+files in Git. Watchtower is archived and updates containers behind Git's back.
+What's Up Docker is good but edits files on the server itself. I wanted the
+Argo CD Image Updater workflow: a tool watches registries, picks the next
+version by a rule I set per service, and pushes a commit. Deploying from Git
+stays someone else's job.
+
+gumleaf never talks to Docker and doesn't need the Docker socket.
+
+## How it looks
+
+Add labels to the services you want gumleaf to manage:
+
+```yaml
+services:
+  web:
+    image: nginx:1.27.0
+    labels:
+      gumleaf.strategy: semver
+      gumleaf.constraint: "~1.27"          # patch updates only
+      gumleaf.allow-tags: ^\d+\.\d+\.\d+$$ # skip -alpine, -perl, ...
+```
+
+When `nginx:1.27.5` shows up, gumleaf pushes:
+
+```
+bump web to nginx:1.27.5
+
+web: nginx:1.27.0 -> nginx:1.27.5
+
+file: stacks/web/docker-compose.yml
+```
+
+Only the tag changes. Comments, quoting and formatting stay as they were.
+Services without a `gumleaf.strategy` label are left alone.
+
+## Labels
+
+| Label | Meaning |
+|---|---|
+| `gumleaf.strategy` | How to pick the next tag. Only `semver` for now. |
+| `gumleaf.constraint` | A semver range: `~1.27`, `^2`, `>=1.4, <2`. Empty means newest stable. |
+| `gumleaf.allow-tags` | A regex a tag must match. Remember `$$` for `$` in compose files. |
+
+Prereleases (`1.29.0-rc.1`) are skipped unless the constraint asks for them,
+e.g. `>=1.29.0-0`.
+
+If you'd rather not touch the compose file, put a `.gumleaf.yml` next to it.
+It overrides the labels:
+
+```yaml
+services:
+  web:
+    strategy: semver
+    constraint: "^1"
+```
+
+## Running it
+
+gumleaf needs a `gumleaf.yml`:
+
+```yaml
+repository:
+  url: https://github.com/you/deploy.git
+  branch: main               # default
+  auth:
+    token_env: GIT_TOKEN     # or token_file, or ssh_key_file
+compose_files:
+  - stacks/web/docker-compose.yml
+  - stacks/monitoring/docker-compose.yml
+author:
+  name: gumleaf
+  email: gumleaf@example.com
+interval: 5m                 # default, minimum 1m
+```
+
+Then run it next to your other services:
+
+```yaml
+services:
+  gumleaf:
+    image: ghcr.io/najeen182/gumleaf:0.1.0
+    restart: unless-stopped
+    environment:
+      GIT_TOKEN: ${GIT_TOKEN}
+    volumes:
+      - ./gumleaf.yml:/etc/gumleaf/gumleaf.yml:ro
+      - gumleaf-data:/var/lib/gumleaf
+
+volumes:
+  gumleaf-data:
+```
+
+Or with the binary: `gumleaf run -config gumleaf.yml`. Add `-dry-run` to see
+what it would change, and `-once` to check once and exit.
+
+The token needs write access to the repo and nothing else. A fine-grained
+GitHub token or a GitLab project access token works well.
+
+### Private registries and SSH
+
+gumleaf reads registry logins from `~/.docker/config.json`. In the container
+that's `/home/nonroot/.docker/config.json`. Credential helpers aren't in the
+image, so the file needs the `auth` entries directly.
+
+For SSH, mount the key and a `known_hosts` file into `/home/nonroot/.ssh/`.
+Host keys are always checked.
+
+## How it works
+
+Every interval gumleaf fetches the repo and resets its own clone to the remote
+branch. For each managed service it lists tags from the registry and picks
+the next one. Then it makes one commit per changed compose file and pushes.
+If the push loses a race with someone else, the commit is dropped and
+retried on the next run.
+
+## Limitations
+
+- Image tags with variables (`nginx:${TAG}`) are skipped.
+- A digest pinned next to a tag (`nginx:1.27@sha256:...`) is dropped on bump.
+- Docker Hub limits anonymous requests. Log in if you watch many images.
+
+## Planned
+
+- `digest`, `regex` and `latest` strategies
+- Opening a pull request instead of pushing to the branch
+
+## License
+
+MIT
