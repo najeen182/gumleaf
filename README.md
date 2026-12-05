@@ -91,11 +91,10 @@ interval: 5m                     # default, minimum 1m
 ```
 
 One gumleaf can watch as many repositories as you like, each with its own
-credentials. Every repo is named after the last part of its URL (`deploy`,
-`apps`), which shows up in the logs. Set `name:` yourself if two URLs end the
-same way. An image used in several repos is looked up once per check.
+credentials. An image used in several repos is looked up once per check.
 
-Then run it next to your other services:
+Then run it next to your other services. This matches the config above: a
+token for the GitHub repo, an SSH key for the GitLab one.
 
 ```yaml
 services:
@@ -106,6 +105,8 @@ services:
       GIT_TOKEN: ${GIT_TOKEN}
     volumes:
       - ./gumleaf.yml:/etc/gumleaf/gumleaf.yml:ro
+      - ./apps_key:/run/secrets/apps_key:ro
+      - ./known_hosts:/home/nonroot/.ssh/known_hosts:ro
       - gumleaf-data:/var/lib/gumleaf
 
 volumes:
@@ -115,8 +116,40 @@ volumes:
 Or with the binary: `gumleaf run -config gumleaf.yml`. Add `-dry-run` to see
 what it would change, and `-once` to check once and exit.
 
-The token needs write access to the repo and nothing else. A fine-grained
-GitHub token or a GitLab project access token works well.
+Each token or key needs write access to its own repo and nothing else. A
+fine-grained GitHub token, a GitLab project access token or a deploy key with
+write access all work.
+
+### Config reference
+
+Per repository, under `repositories:`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `url` | required | HTTPS or SSH URL of the repo. |
+| `compose_files` | required | Paths inside the repo. |
+| `name` | end of the URL | Shown in logs as `repo=...` and used as the clone folder name. Set it when two URLs end the same way, e.g. two `deploy.git` repos. |
+| `branch` | `main` | Branch to read and push to. |
+| `auth.token_env` | | Environment variable holding an HTTPS token. |
+| `auth.token_file` | | File holding an HTTPS token, e.g. a Docker secret. |
+| `auth.ssh_key_file` | | Private key for SSH URLs. |
+| `auth.ssh_passphrase_env` | | Environment variable with the key's passphrase, if it has one. |
+
+Use one of `token_env`, `token_file` or `ssh_key_file` per repo. Secrets never
+go in `gumleaf.yml` itself.
+
+Global
+
+| Key | Default | Meaning |
+|---|---|---|
+| `author.name` | `gumleaf` | Commit author. |
+| `author.email` | `gumleaf@localhost` | Commit author email. |
+| `interval` | `5m` | Time between checks. Minimum `1m`. |
+| `registry_timeout` | `30s` | Timeout for one registry request. |
+| `data_dir` | `/var/lib/gumleaf` | Clones live in `<data_dir>/repos/<name>`. gumleaf owns them and resets them on every check, so don't edit files there. |
+| `log_level` | `info` | `debug`, `info`, `warn` or `error`. |
+
+Unknown keys are an error, so a typo doesn't silently fall back to a default.
 
 ### Private registries and SSH
 
