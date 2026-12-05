@@ -1,0 +1,31 @@
+# gumleaf's own stack. Deploy it in Portainer from this repo like any other
+# stack. GIT_TOKEN is set as a stack environment variable in Portainer and
+# never committed here.
+services:
+  gumleaf:
+    image: ghcr.io/najeen182/gumleaf:0.1.0
+    restart: unless-stopped
+    environment:
+      GIT_TOKEN: ${GIT_TOKEN}
+      GUMLEAF_CONFIG: |
+        repositories:
+          - url: https://github.com/you/deploy.git
+            auth:
+              token_env: GIT_TOKEN
+            compose_files:
+              - gumleaf/docker-compose.yml
+              - web/docker-compose.yml
+        author:
+          name: gumleaf
+          email: gumleaf@example.com
+        interval: 5m
+    volumes:
+      - gumleaf-data:/var/lib/gumleaf
+    labels:
+      # gumleaf keeps itself up to date too, within 0.x minor releases.
+      gumleaf.strategy: semver
+      gumleaf.constraint: "~0.1"
+      gumleaf.allow-tags: ^\d+\.\d+\.\d+$$
+
+volumes:
+  gumleaf-data:
