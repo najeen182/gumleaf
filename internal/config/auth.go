@@ -52,7 +52,7 @@ func (a Auth) validate() error {
 		}
 	}
 	if set > 1 {
-		return errors.New("repository.auth: set only one of token_env, token_file or ssh_key_file")
+		return errors.New("auth: set only one of token_env, token_file or ssh_key_file")
 	}
 	return nil
 }

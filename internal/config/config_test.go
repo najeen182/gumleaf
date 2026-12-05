@@ -19,32 +19,42 @@ func writeConfig(t *testing.T, body string) string {
 
 func TestLoadAppliesDefaults(t *testing.T) {
 	cfg, err := Load(writeConfig(t, `
-repository:
-  url: https://github.com/example/deploy.git
-compose_files: [stacks/web/docker-compose.yml]
+repositories:
+  - url: https://github.com/example/Deploy.git
+    compose_files: [stacks/web/docker-compose.yml]
+  - url: git@gitlab.com:example/apps.git
+    compose_files: [api/docker-compose.yml]
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Interval != DefaultInterval || cfg.Repository.Dir != DefaultCloneDir {
+	if cfg.Interval != DefaultInterval || cfg.Author.Name != DefaultAuthorName || cfg.LogLevel != DefaultLogLevel {
 		t.Errorf("defaults not applied: %+v", cfg)
 	}
-	if cfg.Author.Name != DefaultAuthorName || cfg.LogLevel != DefaultLogLevel {
-		t.Errorf("defaults not applied: %+v", cfg)
+	if got := cfg.Repositories[0].Name + "," + cfg.Repositories[1].Name; got != "deploy,apps" {
+		t.Errorf("names = %s, want deploy,apps", got)
+	}
+	if got := cfg.CloneDir(cfg.Repositories[1]); got != filepath.Join(DefaultDataDir, "repos", "apps") {
+		t.Errorf("clone dir = %s", got)
 	}
 }
 
 func TestLoadRejects(t *testing.T) {
-	base := "repository:\n  url: https://example.com/r.git\ncompose_files: [a.yml]\n"
+	repo := func(extra string) string {
+		return "repositories:\n  - url: https://example.com/r.git\n    compose_files: [a.yml]\n" + extra
+	}
 	tests := map[string]string{
-		"missing url":      "compose_files: [a.yml]\n",
-		"no compose files": "repository:\n  url: x\n",
-		"escaping path":    "repository:\n  url: x\ncompose_files: [../a.yml]\n",
-		"absolute path":    "repository:\n  url: x\ncompose_files: [/etc/a.yml]\n",
-		"short interval":   base + "interval: 10s\n",
-		"bad log level":    base + "log_level: loud\n",
-		"typo in key":      base + "intervall: 5m\n",
-		"two auth methods": "repository:\n  url: x\n  auth:\n    token_env: A\n    ssh_key_file: k\ncompose_files: [a.yml]\n",
+		"no repositories":  "interval: 5m\n",
+		"missing url":      "repositories:\n  - name: x\n    compose_files: [a.yml]\n",
+		"no compose files": "repositories:\n  - url: https://example.com/r.git\n",
+		"escaping path":    "repositories:\n  - url: x\n    compose_files: [../a.yml]\n",
+		"absolute path":    "repositories:\n  - url: x\n    compose_files: [/etc/a.yml]\n",
+		"bad name":         repo("    name: ../etc\n"),
+		"duplicate name":   repo("  - url: https://other.com/r.git\n    compose_files: [b.yml]\n"),
+		"short interval":   repo("interval: 10s\n"),
+		"bad log level":    repo("log_level: loud\n"),
+		"typo in key":      repo("intervall: 5m\n"),
+		"two auth methods": repo("    auth: {token_env: A, ssh_key_file: k}\n"),
 	}
 	for name, body := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -60,12 +70,10 @@ func TestTokenSources(t *testing.T) {
 	if got, err := (Auth{TokenEnv: "GUMLEAF_TEST_TOKEN"}).Token(); err != nil || got != "secret" {
 		t.Errorf("env token = %q, %v", got, err)
 	}
-
 	file := writeConfig(t, "from-file\n")
 	if got, err := (Auth{TokenFile: file}).Token(); err != nil || got != "from-file" {
 		t.Errorf("file token = %q, %v", got, err)
 	}
-
 	t.Setenv("GUMLEAF_EMPTY", "")
 	if _, err := (Auth{TokenEnv: "GUMLEAF_EMPTY"}).Token(); err == nil {
 		t.Error("expected error for empty token variable")
@@ -74,7 +82,7 @@ func TestTokenSources(t *testing.T) {
 
 func TestDurationsParse(t *testing.T) {
 	cfg, err := Load(writeConfig(t, strings.Join([]string{
-		"repository: {url: x}", "compose_files: [a.yml]", "interval: 15m", "registry_timeout: 10s",
+		"repositories: [{url: x, compose_files: [a.yml]}]", "interval: 15m", "registry_timeout: 10s",
 	}, "\n")))
 	if err != nil {
 		t.Fatal(err)
