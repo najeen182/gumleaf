@@ -116,6 +116,30 @@ volumes:
 Or with the binary: `gumleaf run -config gumleaf.yml`. Add `-dry-run` to see
 what it would change, and `-once` to check once and exit.
 
+### Keeping the config in Git (Portainer and friends)
+
+You can skip the file and put the whole config in the `GUMLEAF_CONFIG`
+environment variable, inline in gumleaf's own compose file:
+
+```yaml
+services:
+  gumleaf:
+    image: ghcr.io/najeen182/gumleaf:0.1.0
+    environment:
+      GIT_TOKEN: ${GIT_TOKEN}
+      GUMLEAF_CONFIG: |
+        repositories:
+          - url: https://github.com/you/deploy.git
+            auth: { token_env: GIT_TOKEN }
+            compose_files: [web/docker-compose.yml]
+```
+
+Then gumleaf's stack lives in the same deploy repo as everything else, and
+only the token stays outside Git. This is the way to go with Portainer CE,
+which can't mount files from a Git stack. See
+[examples/portainer](examples/portainer) for a full setup where gumleaf pushes
+and Portainer redeploys.
+
 Each token or key needs write access to its own repo and nothing else. A
 fine-grained GitHub token, a GitLab project access token or a deploy key with
 write access all work.
@@ -150,6 +174,10 @@ Global
 | `log_level` | `info` | `debug`, `info`, `warn` or `error`. |
 
 Unknown keys are an error, so a typo doesn't silently fall back to a default.
+
+The config is read from `GUMLEAF_CONFIG` when it's set, otherwise from the
+`-config` file (default `gumleaf.yml`, `/etc/gumleaf/gumleaf.yml` in the
+image). Setting both is an error.
 
 ### Private registries and SSH
 
