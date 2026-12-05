@@ -13,10 +13,10 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/transport"
 )
 
-const (
-	remoteName    = "origin"
-	DefaultBranch = "main"
-)
+const remoteName = "origin"
+
+// DefaultBranch is used when Options.Branch is empty.
+const DefaultBranch = "main"
 
 // Author is the identity gumleaf commits as.
 type Author struct {

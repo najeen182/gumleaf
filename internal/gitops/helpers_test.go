@@ -50,7 +50,7 @@ func openClone(t *testing.T, url string) *Repo {
 		Author: Author{Name: "gumleaf", Email: "gumleaf@example.com"},
 	})
 	must(t, err)
-	t.Cleanup(func() { r.Close() })
+	t.Cleanup(func() { must(t, r.Close()) })
 	return r
 }
 

@@ -75,7 +75,11 @@ func runCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	defer closeRepo()
+	defer func() {
+		if err := closeRepo(); err != nil {
+			updater.Log.Warn("close repository", "err", err)
+		}
+	}()
 
 	if *once {
 		return updater.RunOnce(ctx)

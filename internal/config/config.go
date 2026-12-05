@@ -49,7 +49,7 @@ type Author struct {
 
 // Load reads, defaults and validates a config file.
 func Load(path string) (Config, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // the operator chooses this path with -config
 	if err != nil {
 		return Config{}, fmt.Errorf("read config: %w", err)
 	}
