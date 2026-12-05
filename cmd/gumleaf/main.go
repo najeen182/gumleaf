@@ -24,7 +24,7 @@ commands:
   version  print the version
 
 run flags:
-  -config path  config file (default gumleaf.yml)
+  -config path  config file (default gumleaf.yml, or set GUMLEAF_CONFIG)
   -once         check once and exit
   -dry-run      log what would change, do not commit
 `
@@ -57,14 +57,14 @@ func run(args []string) error {
 
 func runCommand(args []string) error {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
-	configPath := flags.String("config", config.DefaultConfigFile, "config file")
+	configPath := flags.String(configFlag, config.DefaultConfigFile, "config file")
 	once := flags.Bool("once", false, "check once and exit")
 	dryRun := flags.Bool("dry-run", false, "log what would change, do not commit")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 
-	cfg, err := config.Load(*configPath)
+	cfg, err := loadConfig(flags, *configPath)
 	if err != nil {
 		return err
 	}

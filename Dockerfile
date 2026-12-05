@@ -20,4 +20,5 @@ COPY --from=build --chown=nonroot:nonroot /out/data /var/lib/gumleaf
 USER nonroot
 VOLUME /var/lib/gumleaf
 ENTRYPOINT ["gumleaf"]
-CMD ["run", "-config", "/etc/gumleaf/gumleaf.yml"]
+WORKDIR /etc/gumleaf
+CMD ["run"]
