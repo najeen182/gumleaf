@@ -3,7 +3,7 @@
 # never committed here.
 services:
   gumleaf:
-    image: ghcr.io/najeen182/gumleaf:0.2.0
+    image: ghcr.io/najeen182/gumleaf:0.2.1
     restart: unless-stopped
     environment:
       GIT_TOKEN: ${GIT_TOKEN}
