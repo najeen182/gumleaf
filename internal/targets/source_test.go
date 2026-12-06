@@ -1,6 +1,7 @@
 package targets
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -9,17 +10,26 @@ import (
 
 func TestDiscoveryNeedsMatchingCredentials(t *testing.T) {
 	var opened []*stubRepo
+	var logs bytes.Buffer
 	s := newSource(stubDocker{labels: []map[string]string{
 		labels(deployURL, "web/docker-compose.yml", ""),
 		labels("https://github.com/stranger/repo.git", "docker-compose.yml", ""),
-	}}, &opened)
+	}}, &opened, &logs)
 
-	targets, err := s.Targets(context.Background())
-	if len(targets) != 1 || targets[0].Name != "github.com-you-deploy" {
-		t.Fatalf("got targets %+v", targets)
+	for range 3 {
+		targets, err := s.Targets(context.Background())
+		if err != nil {
+			t.Fatalf("a skipped container is not an error: %v", err)
+		}
+		if len(targets) != 1 || targets[0].Name != "github.com-you-deploy" {
+			t.Fatalf("got targets %+v", targets)
+		}
 	}
-	if err == nil || !strings.Contains(err.Error(), "stranger/repo.git has no matching credentials") {
-		t.Errorf("expected credentials error, got %v", err)
+	if n := strings.Count(logs.String(), "level=WARN"); n != 1 {
+		t.Errorf("got %d warnings over 3 cycles, want 1:\n%s", n, logs.String())
+	}
+	if !strings.Contains(logs.String(), "stranger/repo.git: no matching credentials") {
+		t.Errorf("warning does not name the repo:\n%s", logs.String())
 	}
 	if opened[0].spec.Auth.TokenEnv != "GIT_TOKEN" {
 		t.Errorf("credential not applied: %+v", opened[0].spec.Auth)
@@ -28,7 +38,7 @@ func TestDiscoveryNeedsMatchingCredentials(t *testing.T) {
 
 func TestReposOpenedOnceAndClosed(t *testing.T) {
 	var opened []*stubRepo
-	s := newSource(stubDocker{labels: []map[string]string{labels(deployURL, "a.yml", "")}}, &opened)
+	s := newSource(stubDocker{labels: []map[string]string{labels(deployURL, "a.yml", "")}}, &opened, &bytes.Buffer{})
 	for range 3 {
 		if _, err := s.Targets(context.Background()); err != nil {
 			t.Fatal(err)
@@ -44,7 +54,7 @@ func TestReposOpenedOnceAndClosed(t *testing.T) {
 
 func TestStaticAndDiscoveredMerge(t *testing.T) {
 	var opened []*stubRepo
-	s := newSource(stubDocker{labels: []map[string]string{labels(deployURL, "api.yml", "")}}, &opened)
+	s := newSource(stubDocker{labels: []map[string]string{labels(deployURL, "api.yml", "")}}, &opened, &bytes.Buffer{})
 	s.Static = []Spec{
 		{Name: "deploy", URL: deployURL, Branch: "main", Files: []string{"web.yml"}},
 		{Name: "down", URL: "https://github.com/you/unreachable.git", Branch: "main", Files: []string{"x.yml"}},
@@ -61,7 +71,7 @@ func TestStaticAndDiscoveredMerge(t *testing.T) {
 
 func TestDiscoveryFailureKeepsStaticRepos(t *testing.T) {
 	var opened []*stubRepo
-	s := newSource(stubDocker{err: errors.New("permission denied")}, &opened)
+	s := newSource(stubDocker{err: errors.New("permission denied")}, &opened, &bytes.Buffer{})
 	s.Static = []Spec{{Name: "deploy", URL: deployURL, Branch: "main", Files: []string{"web.yml"}}}
 
 	targets, err := s.Targets(context.Background())

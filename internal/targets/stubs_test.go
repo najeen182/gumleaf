@@ -1,8 +1,10 @@
 package targets
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/najeen182/gumleaf/internal/config"
@@ -30,9 +32,11 @@ func (d stubDocker) LabelsWith(context.Context, string) ([]map[string]string, er
 	return d.labels, d.err
 }
 
-func newSource(docker LabelLister, opened *[]*stubRepo) *Source {
+// newSource returns a Source whose warnings are written to logs.
+func newSource(docker LabelLister, opened *[]*stubRepo, logs *bytes.Buffer) *Source {
 	return &Source{
 		Docker:      docker,
+		Log:         slog.New(slog.NewTextHandler(logs, nil)),
 		Credentials: []config.Credential{{URL: "https://github.com/you/", Auth: config.Auth{TokenEnv: "GIT_TOKEN"}}},
 		Open: func(_ context.Context, spec Spec) (Repo, error) {
 			if strings.Contains(spec.URL, "unreachable") {

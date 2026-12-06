@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/najeen182/gumleaf/internal/app"
 	"github.com/najeen182/gumleaf/internal/config"
@@ -31,7 +32,9 @@ type Source struct {
 	Docker      LabelLister // nil turns discovery off
 	Credentials []config.Credential
 	Open        Opener
+	Log         *slog.Logger
 	repos       map[string]Repo
+	warned      map[string]bool
 }
 
 // Targets returns every repository that could be opened, plus the errors for

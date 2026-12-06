@@ -25,10 +25,12 @@ const envDockerHost = "DOCKER_HOST"
 // newUpdater wires gumleaf from config. Repositories are opened lazily on
 // the first check; the returned func closes them and must be called.
 func newUpdater(cfg config.Config, dryRun bool) (*app.Updater, func() error, error) {
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.Level()}))
 	source := &targets.Source{
 		Static:      targets.FromConfig(cfg.Repositories),
 		Credentials: cfg.Credentials,
 		Open:        opener(cfg),
+		Log:         log,
 	}
 	if cfg.Discovery == config.DiscoveryDocker {
 		client, err := docker.New(dockerHost(cfg.DockerHost))
@@ -41,7 +43,7 @@ func newUpdater(cfg config.Config, dryRun bool) (*app.Updater, func() error, err
 	updater := &app.Updater{
 		Source:   source,
 		Registry: registry.New(cfg.RegistryTimeout),
-		Log:      slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.Level()})),
+		Log:      log,
 		DryRun:   dryRun,
 	}
 	return updater, source.Close, nil
