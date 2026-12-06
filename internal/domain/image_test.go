@@ -41,3 +41,17 @@ func TestValidImage(t *testing.T) {
 		}
 	}
 }
+
+func TestShortImage(t *testing.T) {
+	tests := map[string]string{
+		"nginx:1.27.5-alpine": "nginx:1.27.5-alpine",
+		"registry.example.com:5005/team/cms/cms-backend:2.0.2": "cms-backend:2.0.2",
+		"ghcr.io/you/app":                 "app",
+		"localhost:5000/app:1@sha256:abc": "app:1",
+	}
+	for ref, want := range tests {
+		if got := ShortImage(ref); got != want {
+			t.Errorf("ShortImage(%q) = %q, want %q", ref, got, want)
+		}
+	}
+}

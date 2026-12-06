@@ -3,6 +3,8 @@ package app
 import (
 	"fmt"
 	"strings"
+
+	"github.com/najeen182/gumleaf/internal/domain"
 )
 
 const (
@@ -12,12 +14,13 @@ const (
 	fileLine      = "\nfile: %s\n"
 )
 
-// commitMessage reads like a person wrote it: a short subject, then one line
-// per change so `git log` shows exactly what moved.
+// commitMessage reads like a person wrote it: a short subject with just the
+// image name, then one line per change with the full reference so `git log`
+// shows exactly what moved.
 func commitMessage(path string, bumps []Bump) string {
 	var b strings.Builder
 	if len(bumps) == 1 {
-		fmt.Fprintf(&b, singleSubject, bumps[0].Service, bumps[0].To)
+		fmt.Fprintf(&b, singleSubject, bumps[0].Service, domain.ShortImage(bumps[0].To))
 	} else {
 		fmt.Fprintf(&b, multiSubject, len(bumps), path)
 	}

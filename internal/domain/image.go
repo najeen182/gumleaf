@@ -33,3 +33,14 @@ func SplitImage(ref string) (repository, tag string) {
 func JoinImage(repository, tag string) string {
 	return repository + ":" + tag
 }
+
+// ShortImage drops the registry and path, so
+// "registry.example.com:5005/team/app:1.2" becomes "app:1.2".
+func ShortImage(ref string) string {
+	repository, tag := SplitImage(ref)
+	name := repository[strings.LastIndex(repository, "/")+1:]
+	if tag == "" {
+		return name
+	}
+	return JoinImage(name, tag)
+}

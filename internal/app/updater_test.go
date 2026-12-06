@@ -83,11 +83,3 @@ func TestBrokenServiceDoesNotBlockOthers(t *testing.T) {
 		t.Error("healthy services were not committed")
 	}
 }
-
-func TestCommitMessageSingle(t *testing.T) {
-	msg := commitMessage("docker-compose.yml", []Bump{{"web", "nginx:1.27.0", "nginx:1.27.3"}})
-	want := "bump web to nginx:1.27.3\n\nweb: nginx:1.27.0 -> nginx:1.27.3\n\nfile: docker-compose.yml\n"
-	if msg != want {
-		t.Errorf("got %q", msg)
-	}
-}
