@@ -56,12 +56,24 @@ Services without a `gumleaf.strategy` label are left alone.
 | `gumleaf.strategy` | How to pick the next tag. Only `semver` for now. |
 | `gumleaf.constraint` | A semver range: `~1.27`, `^2`, `>=1.4, <2`. Empty means newest stable. |
 | `gumleaf.allow-tags` | A regex a tag must match. Remember `$$` for `$` in compose files. |
+| `gumleaf.tag-suffix` | A variant like `-alpine`. Only tags ending in it count, and it's ignored when comparing versions. |
 | `gumleaf.git.url` | Repo this compose file lives in. Only read with `discovery: docker`. |
 | `gumleaf.git.file` | Path of this compose file inside that repo. |
 | `gumleaf.git.branch` | Branch, default `main`. |
 
 Prereleases (`1.29.0-rc.1`) are skipped unless the constraint asks for them,
 e.g. `>=1.29.0-0`.
+
+For variant tags, set the suffix. This moves `nginx:1.27-alpine` to
+`nginx:1.27.5-alpine` and never to `1.27.5` or `1.27.5-perl-alpine`:
+
+```yaml
+    image: nginx:1.27-alpine
+    labels:
+      gumleaf.strategy: semver
+      gumleaf.constraint: "~1.27"
+      gumleaf.tag-suffix: -alpine
+```
 
 If you'd rather not touch the compose file, put a `.gumleaf.yml` next to it.
 It overrides the labels:
