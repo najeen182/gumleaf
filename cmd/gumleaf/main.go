@@ -71,7 +71,7 @@ func runCommand(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	updater, closeRepo, err := newUpdater(ctx, cfg, *dryRun)
+	updater, closeRepo, err := newUpdater(cfg, *dryRun)
 	if err != nil {
 		return err
 	}
@@ -84,6 +84,6 @@ func runCommand(args []string) error {
 	if *once {
 		return updater.RunOnce(ctx)
 	}
-	updater.Log.Info("gumleaf started", "version", version, "interval", cfg.Interval, "repositories", len(cfg.Repositories))
+	updater.Log.Info("gumleaf started", "version", version, "interval", cfg.Interval, "repositories", len(cfg.Repositories), "discovery", cfg.Discovery)
 	return updater.Run(ctx, cfg.Interval)
 }

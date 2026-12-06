@@ -29,9 +29,21 @@ type Target struct {
 	Files []string
 }
 
+// Source returns the repositories to check. It is asked again on every
+// cycle, so repositories can come and go while gumleaf runs.
+type Source interface {
+	Targets(ctx context.Context) ([]Target, error)
+}
+
+// StaticSource is a fixed list of targets.
+type StaticSource []Target
+
+// Targets returns the list as is.
+func (s StaticSource) Targets(context.Context) ([]Target, error) { return s, nil }
+
 // Updater finds newer images for compose services and commits the bumps.
 type Updater struct {
-	Targets  []Target
+	Source   Source
 	Registry TagLister
 	Log      *slog.Logger
 	// DryRun logs what would change without writing or pushing.
@@ -41,9 +53,10 @@ type Updater struct {
 // RunOnce checks every repository. A broken repository or file does not stop
 // the others; all errors are returned together.
 func (u *Updater) RunOnce(ctx context.Context) error {
+	targets, err := u.Source.Targets(ctx)
+	errs := []error{err}
 	tags := newTagCache(u.Registry)
-	var errs []error
-	for _, target := range u.Targets {
+	for _, target := range targets {
 		j := job{repo: target.Repo, tags: tags, log: u.Log.With("repo", target.Name), dryRun: u.DryRun}
 		if err := j.run(ctx, target.Files); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", target.Name, err))

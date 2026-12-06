@@ -11,7 +11,7 @@ func TestTagsLookedUpOncePerCycle(t *testing.T) {
 	infra := &fakeRepo{files: map[string]string{stackFile: stack, "other.yml": stack}}
 	apps := &fakeRepo{files: map[string]string{stackFile: stack}}
 	u := newUpdater(infra, stackFile, "other.yml")
-	u.Targets = append(u.Targets, Target{Name: "apps", Repo: apps, Files: []string{stackFile}})
+	u.Source = append(u.Source.(StaticSource), Target{Name: "apps", Repo: apps, Files: []string{stackFile}})
 	registry := newRegistry()
 	u.Registry = registry
 
@@ -33,7 +33,7 @@ func TestBrokenRepoDoesNotBlockOthers(t *testing.T) {
 	broken := &fakeRepo{syncErr: errors.New("auth failed")}
 	healthy := &fakeRepo{files: map[string]string{stackFile: stack}}
 	u := newUpdater(broken, stackFile)
-	u.Targets = append(u.Targets, Target{Name: "apps", Repo: healthy, Files: []string{stackFile}})
+	u.Source = append(u.Source.(StaticSource), Target{Name: "apps", Repo: healthy, Files: []string{stackFile}})
 
 	err := u.RunOnce(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "deploy: sync: auth failed") {

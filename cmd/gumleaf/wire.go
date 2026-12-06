@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,60 +11,70 @@ import (
 
 	"github.com/najeen182/gumleaf/internal/app"
 	"github.com/najeen182/gumleaf/internal/config"
+	"github.com/najeen182/gumleaf/internal/docker"
 	"github.com/najeen182/gumleaf/internal/gitops"
 	"github.com/najeen182/gumleaf/internal/registry"
+	"github.com/najeen182/gumleaf/internal/targets"
 )
 
 // cloneDirPerm keeps clones, which may contain private config, owner-only.
 const cloneDirPerm = 0o700
 
-// newUpdater opens every configured repository. The returned func closes
-// them all and must be called when done.
-func newUpdater(ctx context.Context, cfg config.Config, dryRun bool) (*app.Updater, func() error, error) {
-	var repos []*gitops.Repo
-	closeAll := func() error {
-		var errs []error
-		for _, r := range repos {
-			errs = append(errs, r.Close())
-		}
-		return errors.Join(errs...)
-	}
+const envDockerHost = "DOCKER_HOST"
 
-	targets := make([]app.Target, 0, len(cfg.Repositories))
-	for _, rc := range cfg.Repositories {
-		repo, err := openRepo(ctx, cfg, rc)
+// newUpdater wires gumleaf from config. Repositories are opened lazily on
+// the first check; the returned func closes them and must be called.
+func newUpdater(cfg config.Config, dryRun bool) (*app.Updater, func() error, error) {
+	source := &targets.Source{
+		Static:      targets.FromConfig(cfg.Repositories),
+		Credentials: cfg.Credentials,
+		Open:        opener(cfg),
+	}
+	if cfg.Discovery == config.DiscoveryDocker {
+		client, err := docker.New(dockerHost(cfg.DockerHost))
 		if err != nil {
-			return nil, nil, errors.Join(fmt.Errorf("repository %s: %w", rc.Name, err), closeAll())
+			return nil, nil, err
 		}
-		repos = append(repos, repo)
-		targets = append(targets, app.Target{Name: rc.Name, Repo: repo, Files: rc.ComposeFiles})
+		source.Docker = client
 	}
 
 	updater := &app.Updater{
-		Targets:  targets,
+		Source:   source,
 		Registry: registry.New(cfg.RegistryTimeout),
 		Log:      slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.Level()})),
 		DryRun:   dryRun,
 	}
-	return updater, closeAll, nil
+	return updater, source.Close, nil
 }
 
-func openRepo(ctx context.Context, cfg config.Config, rc config.Repository) (*gitops.Repo, error) {
-	auth, err := gitAuth(rc.Auth)
-	if err != nil {
-		return nil, err
+func opener(cfg config.Config) targets.Opener {
+	return func(ctx context.Context, spec targets.Spec) (targets.Repo, error) {
+		auth, err := gitAuth(spec.Auth)
+		if err != nil {
+			return nil, err
+		}
+		dir := cfg.CloneDir(spec.Name)
+		if err := os.MkdirAll(filepath.Dir(dir), cloneDirPerm); err != nil {
+			return nil, fmt.Errorf("create %s: %w", filepath.Dir(dir), err)
+		}
+		return gitops.Open(ctx, gitops.Options{
+			URL:    spec.URL,
+			Branch: spec.Branch,
+			Dir:    dir,
+			Auth:   auth,
+			Author: gitops.Author{Name: cfg.Author.Name, Email: cfg.Author.Email},
+		})
 	}
-	dir := cfg.CloneDir(rc)
-	if err := os.MkdirAll(filepath.Dir(dir), cloneDirPerm); err != nil {
-		return nil, fmt.Errorf("create %s: %w", filepath.Dir(dir), err)
+}
+
+// dockerHost picks the config value, then DOCKER_HOST, then the local socket.
+func dockerHost(configured string) string {
+	for _, host := range []string{configured, os.Getenv(envDockerHost)} {
+		if host != "" {
+			return host
+		}
 	}
-	return gitops.Open(ctx, gitops.Options{
-		URL:    rc.URL,
-		Branch: rc.Branch,
-		Dir:    dir,
-		Auth:   auth,
-		Author: gitops.Author{Name: cfg.Author.Name, Email: cfg.Author.Email},
-	})
+	return docker.DefaultHost
 }
 
 // gitAuth picks SSH or token auth. With neither configured it returns nil,

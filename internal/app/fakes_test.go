@@ -68,7 +68,7 @@ func (f *fakeRegistry) Tags(_ context.Context, repository string) ([]string, err
 // newUpdater wires one repository holding files.
 func newUpdater(repo *fakeRepo, files ...string) *Updater {
 	return &Updater{
-		Targets:  []Target{{Name: "deploy", Repo: repo, Files: files}},
+		Source:   StaticSource{{Name: "deploy", Repo: repo, Files: files}},
 		Registry: newRegistry(),
 		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
