@@ -34,7 +34,7 @@ repositories:
 	if got := cfg.Repositories[0].Name + "," + cfg.Repositories[1].Name; got != "deploy,apps" {
 		t.Errorf("names = %s, want deploy,apps", got)
 	}
-	if got := cfg.CloneDir(cfg.Repositories[1]); got != filepath.Join(DefaultDataDir, "repos", "apps") {
+	if got := cfg.CloneDir(cfg.Repositories[1].Name); got != filepath.Join(DefaultDataDir, "repos", "apps") {
 		t.Errorf("clone dir = %s", got)
 	}
 }

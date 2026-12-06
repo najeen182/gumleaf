@@ -24,6 +24,14 @@ const (
 	LabelAllowTags  = LabelPrefix + KeyAllowTags
 )
 
+// Labels that tell discovery which repository and compose file a running
+// container was deployed from.
+const (
+	LabelGitURL    = LabelPrefix + "git.url"
+	LabelGitFile   = LabelPrefix + "git.file"
+	LabelGitBranch = LabelPrefix + "git.branch"
+)
+
 // maxPatternLen keeps user supplied regexes small; RE2 is linear but a huge
 // pattern still costs memory on every check.
 const maxPatternLen = 256

@@ -22,9 +22,18 @@ const (
 // reposDir holds one clone per repository inside the data directory.
 const reposDir = "repos"
 
+// DiscoveryDocker finds repositories from gumleaf.git.* labels on running
+// containers.
+const DiscoveryDocker = "docker"
+
 // Config is the content of gumleaf.yml.
 type Config struct {
-	Repositories    []Repository  `yaml:"repositories"`
+	Repositories []Repository `yaml:"repositories"`
+	Discovery    string       `yaml:"discovery"`
+	// DockerHost is the Docker API used for discovery. Empty means
+	// DOCKER_HOST, then the local socket.
+	DockerHost      string        `yaml:"docker_host"`
+	Credentials     []Credential  `yaml:"credentials"`
 	DataDir         string        `yaml:"data_dir"`
 	Author          Author        `yaml:"author"`
 	Interval        time.Duration `yaml:"interval"`
@@ -49,9 +58,9 @@ type Author struct {
 	Email string `yaml:"email"`
 }
 
-// CloneDir is where gumleaf keeps its own clone of repo.
-func (c Config) CloneDir(repo Repository) string {
-	return filepath.Join(c.DataDir, reposDir, repo.Name)
+// CloneDir is where gumleaf keeps its own clone of the named repository.
+func (c Config) CloneDir(name string) string {
+	return filepath.Join(c.DataDir, reposDir, name)
 }
 
 // Level returns the configured log level. Call it only on a loaded Config.
