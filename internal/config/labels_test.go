@@ -13,11 +13,12 @@ func TestPolicyFromLabels(t *testing.T) {
 		LabelStrategy:   "semver",
 		LabelConstraint: "~1.27",
 		LabelAllowTags:  `^\d+\.\d+\.\d+$`,
+		LabelTagSuffix:  "-alpine",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if p.Strategy != domain.StrategySemver || p.Constraint != "~1.27" {
+	if p.Strategy != domain.StrategySemver || p.Constraint != "~1.27" || p.TagSuffix != "-alpine" {
 		t.Errorf("got %+v", p)
 	}
 	if !p.AllowTags.MatchString("1.27.3") || p.AllowTags.MatchString("1.27.3-alpine") {
@@ -34,6 +35,7 @@ func TestPolicyFromLabelsErrors(t *testing.T) {
 		{"no labels", map[string]string{"other": "x"}, ErrNotManaged},
 		{"unknown strategy", map[string]string{LabelStrategy: "yolo"}, nil},
 		{"bad regex", map[string]string{LabelStrategy: "semver", LabelAllowTags: "("}, nil},
+		{"bad suffix", map[string]string{LabelStrategy: "semver", LabelTagSuffix: "-alpine $x"}, nil},
 		{"regex too long", map[string]string{
 			LabelStrategy: "semver", LabelAllowTags: strings.Repeat("a", maxPatternLen+1),
 		}, nil},

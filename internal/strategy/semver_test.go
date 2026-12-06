@@ -3,6 +3,8 @@ package strategy
 import (
 	"regexp"
 	"testing"
+
+	"github.com/najeen182/gumleaf/internal/domain"
 )
 
 func TestNextSemver(t *testing.T) {
@@ -25,7 +27,8 @@ func TestNextSemver(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, found, err := NextSemver(tt.current, tags, tt.constraint, tt.allow)
+			policy := domain.Policy{Constraint: tt.constraint, AllowTags: tt.allow}
+			got, found, err := NextSemver(tt.current, tags, policy)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -36,11 +39,40 @@ func TestNextSemver(t *testing.T) {
 	}
 }
 
+func TestNextSemverSuffix(t *testing.T) {
+	tags := []string{"1.27.5", "1.27.4-alpine", "1.27.5-alpine", "1.27.5-perl-alpine", "1.27-alpine", "1.28.0-alpine"}
+
+	tests := []struct {
+		name    string
+		current string
+		want    string
+	}{
+		{"pinned patch", "1.27.0-alpine", "1.27.5-alpine"},
+		{"floating minor tag", "1.27-alpine", "1.27.5-alpine"},
+		{"already newest", "1.27.5-alpine", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			policy := domain.Policy{Constraint: "~1.27", TagSuffix: "-alpine"}
+			got, _, err := NextSemver(tt.current, tags, policy)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestNextSemverErrors(t *testing.T) {
-	if _, _, err := NextSemver("latest", nil, "", nil); err == nil {
+	if _, _, err := NextSemver("latest", nil, domain.Policy{}); err == nil {
 		t.Error("expected error for non-semver current tag")
 	}
-	if _, _, err := NextSemver("1.0.0", nil, "~~1", nil); err == nil {
+	if _, _, err := NextSemver("1.0.0", nil, domain.Policy{Constraint: "~~1"}); err == nil {
 		t.Error("expected error for bad constraint")
+	}
+	if _, _, err := NextSemver("1.0.0", nil, domain.Policy{TagSuffix: "-alpine"}); err == nil {
+		t.Error("expected error for current tag without the suffix")
 	}
 }

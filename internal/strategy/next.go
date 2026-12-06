@@ -10,7 +10,7 @@ import (
 func Next(policy domain.Policy, current string, tags []string) (string, bool, error) {
 	switch policy.Strategy {
 	case domain.StrategySemver:
-		return NextSemver(current, tags, policy.Constraint, policy.AllowTags)
+		return NextSemver(current, tags, policy)
 	default:
 		return "", false, fmt.Errorf("strategy %q is not implemented", policy.Strategy)
 	}

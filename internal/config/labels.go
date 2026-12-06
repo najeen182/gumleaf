@@ -14,6 +14,7 @@ const (
 	KeyStrategy   = "strategy"
 	KeyConstraint = "constraint"
 	KeyAllowTags  = "allow-tags"
+	KeyTagSuffix  = "tag-suffix"
 )
 
 // Label names read from a compose service.
@@ -22,6 +23,7 @@ const (
 	LabelStrategy   = LabelPrefix + KeyStrategy
 	LabelConstraint = LabelPrefix + KeyConstraint
 	LabelAllowTags  = LabelPrefix + KeyAllowTags
+	LabelTagSuffix  = LabelPrefix + KeyTagSuffix
 )
 
 // Labels that tell discovery which repository and compose file a running
@@ -35,6 +37,9 @@ const (
 // maxPatternLen keeps user supplied regexes small; RE2 is linear but a huge
 // pattern still costs memory on every check.
 const maxPatternLen = 256
+
+// suffixPattern is what a tag suffix may look like: "-alpine", "-bookworm".
+var suffixPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
 // ErrNotManaged means the service has no gumleaf labels and should be left alone.
 var ErrNotManaged = errors.New("service not managed by gumleaf")
@@ -58,10 +63,15 @@ func PolicyFromLabels(labels map[string]string) (domain.Policy, error) {
 	if err != nil {
 		return domain.Policy{}, err
 	}
+	suffix := labels[LabelTagSuffix]
+	if suffix != "" && !suffixPattern.MatchString(suffix) {
+		return domain.Policy{}, fmt.Errorf("invalid %s %q", LabelTagSuffix, suffix)
+	}
 	return domain.Policy{
 		Strategy:   strategy,
 		Constraint: labels[LabelConstraint],
 		AllowTags:  allow,
+		TagSuffix:  suffix,
 	}, nil
 }
 

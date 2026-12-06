@@ -16,4 +16,7 @@ type Policy struct {
 	Constraint string
 	// AllowTags, when set, must match a tag before it is considered.
 	AllowTags *regexp.Regexp
+	// TagSuffix, when set, is a variant such as "-alpine". Only tags ending in
+	// it are considered, and it is ignored when comparing versions.
+	TagSuffix string
 }

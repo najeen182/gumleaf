@@ -15,7 +15,9 @@ const ProjectFile = ".gumleaf.yml"
 // Overrides maps service name to policy keys, e.g. {"web": {"strategy": "semver"}}.
 type Overrides map[string]map[string]string
 
-var overrideKeys = map[string]bool{KeyStrategy: true, KeyConstraint: true, KeyAllowTags: true}
+var overrideKeys = map[string]bool{
+	KeyStrategy: true, KeyConstraint: true, KeyAllowTags: true, KeyTagSuffix: true,
+}
 
 // ParseProject reads a project file. Unknown keys are errors so typos do not
 // silently fall back to label values.
