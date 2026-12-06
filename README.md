@@ -14,7 +14,8 @@ Argo CD Image Updater workflow: a tool watches registries, picks the next
 version by a rule I set per service, and pushes a commit. Deploying from Git
 stays someone else's job.
 
-gumleaf never talks to Docker and doesn't need the Docker socket.
+gumleaf doesn't need the Docker socket. The one exception is optional label
+discovery, and even then it only lists containers through a read-only proxy.
 
 ## How it looks
 
@@ -50,6 +51,9 @@ Services without a `gumleaf.strategy` label are left alone.
 | `gumleaf.strategy` | How to pick the next tag. Only `semver` for now. |
 | `gumleaf.constraint` | A semver range: `~1.27`, `^2`, `>=1.4, <2`. Empty means newest stable. |
 | `gumleaf.allow-tags` | A regex a tag must match. Remember `$$` for `$` in compose files. |
+| `gumleaf.git.url` | Repo this compose file lives in. Only read with `discovery: docker`. |
+| `gumleaf.git.file` | Path of this compose file inside that repo. |
+| `gumleaf.git.branch` | Branch, default `main`. |
 
 Prereleases (`1.29.0-rc.1`) are skipped unless the constraint asks for them,
 e.g. `>=1.29.0-0`.
@@ -144,6 +148,39 @@ Each token or key needs write access to its own repo and nothing else. A
 fine-grained GitHub token, a GitLab project access token or a deploy key with
 write access all work.
 
+### Finding repos from container labels
+
+If you'd rather not list repos in gumleaf's config at all, let each service
+say where it lives, the way Argo CD Image Updater reads it from the
+Application:
+
+```yaml
+services:
+  web:
+    image: nginx:1.27.0
+    labels:
+      gumleaf.strategy: semver
+      gumleaf.git.url: https://github.com/you/deploy.git
+      gumleaf.git.file: web/docker-compose.yml
+```
+
+gumleaf's config then shrinks to credentials:
+
+```yaml
+discovery: docker
+docker_host: tcp://socket-proxy:2375
+credentials:
+  - url: https://github.com/you/
+    token_env: GIT_TOKEN
+```
+
+On every check gumleaf lists running containers with `gumleaf.git.url` and
+checks the compose files they name, so a newly deployed stack is picked up
+without touching gumleaf. `credentials` doubles as the allowlist: a repo
+whose URL doesn't match an entry is skipped. Put a socket proxy that only
+allows listing containers in front of Docker rather than mounting the socket.
+[examples/docker-labels](examples/docker-labels) has the full setup.
+
 ### Config reference
 
 Per repository, under `repositories:`
@@ -160,7 +197,20 @@ Per repository, under `repositories:`
 | `auth.ssh_passphrase_env` | | Environment variable with the key's passphrase, if it has one. |
 
 Use one of `token_env`, `token_file` or `ssh_key_file` per repo. Secrets never
-go in `gumleaf.yml` itself.
+go in `gumleaf.yml` itself. A repo without `auth` uses the matching
+`credentials` entry, if there is one.
+
+Discovery and credentials
+
+| Key | Default | Meaning |
+|---|---|---|
+| `discovery` | off | `docker` to find repos from `gumleaf.git.*` labels on running containers. |
+| `docker_host` | `DOCKER_HOST`, then `unix:///var/run/docker.sock` | Docker API for discovery. `unix://`, `tcp://`, `http://` or `https://`. |
+| `credentials[].url` | required | URL prefix, matched on whole path segments. The longest match wins. |
+| `credentials[].token_env`, `token_file`, `ssh_key_file`, `ssh_passphrase_env` | | Same as `auth.*` above. Leave all out to allow a repo that needs no auth. |
+
+Discovered repos are named after their URL, e.g. `github.com-you-deploy`.
+You need `repositories`, `discovery: docker`, or both.
 
 Global
 
@@ -190,17 +240,19 @@ Host keys are always checked.
 
 ## How it works
 
-Every interval gumleaf fetches each repo and resets its own clone to the remote
-branch. For each managed service it lists tags from the registry and picks
-the next one. Then it makes one commit per changed compose file and pushes.
-If the push loses a race with someone else, the commit is dropped and
-retried on the next run. A repo that fails (expired token, host down) is
-logged and skipped; the others carry on.
+Every interval gumleaf works out which repos to check (the list, plus any
+found on container labels), then fetches each one and resets its own clone to
+the remote branch. A repo is cloned the first time it's needed. For each
+managed service it lists tags from the registry and picks the next one. Then
+it makes one commit per changed compose file and pushes. If the push loses a
+race with someone else, the commit is dropped and retried on the next run. A
+repo that fails (expired token, host down) is logged and skipped; the others
+carry on, and it's tried again next time.
 
 ## Limitations
 
-- Every repository has to be reachable when gumleaf starts. If a first clone
-  fails, gumleaf exits and your restart policy brings it back.
+- Discovery only sees running containers. A stack that's stopped isn't
+  checked until it's up again.
 - Image tags with variables (`nginx:${TAG}`) are skipped.
 - A digest pinned next to a tag (`nginx:1.27@sha256:...`) is dropped on bump.
 - Docker Hub limits anonymous requests. Log in if you watch many images.
