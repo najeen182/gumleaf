@@ -1,4 +1,9 @@
-# gumleaf
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.svg">
+    <img src="assets/wordmark-light.svg" alt="gumleaf" width="300">
+  </picture>
+</p>
 
 Keeps the image tags in your `docker-compose.yml` files up to date by
 committing to Git, the way Argo CD Image Updater does for Kubernetes.
