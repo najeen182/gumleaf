@@ -1,0 +1,50 @@
+# gumleaf finds repositories from gumleaf.git.* labels on running containers.
+# It reads them through a socket proxy that only allows listing containers,
+# so gumleaf never holds the Docker socket itself.
+services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1 # GET /containers/json, nothing else
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    networks:
+      - docker-api
+
+  gumleaf:
+    image: ghcr.io/najeen182/gumleaf:0.1.0
+    restart: unless-stopped
+    environment:
+      GIT_TOKEN: ${GIT_TOKEN}
+      GUMLEAF_CONFIG: |
+        discovery: docker
+        docker_host: tcp://socket-proxy:2375
+        credentials:
+          - url: https://github.com/you/
+            token_env: GIT_TOKEN
+        author:
+          name: gumleaf
+          email: gumleaf@example.com
+    volumes:
+      - gumleaf-data:/var/lib/gumleaf
+    networks:
+      - default # registries and Git
+      - docker-api
+    labels:
+      # gumleaf keeps itself up to date too, within 0.1.x.
+      gumleaf.strategy: semver
+      gumleaf.constraint: "~0.1"
+      gumleaf.allow-tags: ^\d+\.\d+\.\d+$$
+      gumleaf.git.url: https://github.com/you/deploy.git
+      gumleaf.git.file: gumleaf/docker-compose.yml
+
+networks:
+  docker-api:
+    internal: true
+
+volumes:
+  gumleaf-data:

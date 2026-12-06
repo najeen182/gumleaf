@@ -1,0 +1,13 @@
+services:
+  web:
+    image: nginx:1.27.0
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    labels:
+      gumleaf.strategy: semver
+      gumleaf.constraint: "~1.27"
+      gumleaf.allow-tags: ^\d+\.\d+\.\d+$$
+      # Where this file lives, so gumleaf can find it without any config.
+      gumleaf.git.url: https://github.com/you/deploy.git
+      gumleaf.git.file: web/docker-compose.yml
