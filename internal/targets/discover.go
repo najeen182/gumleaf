@@ -32,6 +32,13 @@ func (s *Source) specs(ctx context.Context) ([]Spec, []error) {
 			continue
 		}
 		spec.Auth = cred.Auth
+		spec.MergeRequest = cred.MergeRequestFor(spec.MergeRequest)
+		if spec.MergeRequest != nil {
+			if err := spec.MergeRequest.Validate(spec.URL); err != nil {
+				s.warnOnce(fmt.Sprintf("skipping %s: %v", spec.URL, err))
+				continue
+			}
+		}
 		allowed = append(allowed, spec)
 	}
 	return Merge(static, allowed), nil

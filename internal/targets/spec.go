@@ -45,14 +45,20 @@ func FromLabels(all []map[string]string) ([]Spec, []error) {
 				config.LabelGitURL, config.LabelGitFile, url, file))
 			continue
 		}
+		mr, err := config.MergeRequestFromLabels(labels)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", url, err))
+			continue
+		}
 		branch := branchOr(labels[config.LabelGitBranch])
-		specs = append(specs, Spec{Name: discoveredName(url, branch), URL: url, Branch: branch, Files: []string{file}})
+		specs = append(specs, Spec{Name: discoveredName(url, branch), URL: url, Branch: branch, Files: []string{file}, MergeRequest: mr})
 	}
 	return Merge(specs), errs
 }
 
 // Merge combines specs for the same repository and branch. The first spec
-// keeps its name and auth; files are added without duplicates.
+// keeps its name and auth; files are added without duplicates. If any of
+// them asks for merge requests, the repository gets merge requests.
 func Merge(groups ...[]Spec) []Spec {
 	var out []Spec
 	index := map[string]int{}
@@ -65,6 +71,7 @@ func Merge(groups ...[]Spec) []Spec {
 					Files: slices.Clone(s.Files), MergeRequest: s.MergeRequest})
 				continue
 			}
+			out[i].MergeRequest = combine(out[i].MergeRequest, s.MergeRequest)
 			for _, f := range s.Files {
 				if !slices.Contains(out[i].Files, f) {
 					out[i].Files = append(out[i].Files, f)

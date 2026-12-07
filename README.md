@@ -60,6 +60,8 @@ Services without a `gumleaf.strategy` label are left alone.
 | `gumleaf.git.url` | Repo this compose file lives in. Only read with `discovery: docker`. |
 | `gumleaf.git.file` | Path of this compose file inside that repo. |
 | `gumleaf.git.branch` | Branch, default `main`. |
+| `gumleaf.git.write` | `push` (default) or `merge-request`. See [merge requests from labels](#merge-requests-from-labels). |
+| `gumleaf.merge_request.assignees`, `gumleaf.merge_request.reviewers` | Comma-separated usernames for those merge requests. |
 
 Prereleases (`1.29.0-rc.1`) are skipped unless the constraint asks for them,
 e.g. `>=1.29.0-0`.
@@ -264,6 +266,38 @@ whose URL doesn't match an entry is skipped. Put a socket proxy that only
 allows listing containers in front of Docker rather than mounting the socket.
 [examples/docker-labels](examples/docker-labels) has the full setup.
 
+#### Merge requests from labels
+
+A stack can ask for its bumps to go through a merge request, like Argo CD
+Image Updater's `write-back-method` annotation:
+
+```yaml
+labels:
+  gumleaf.git.url: https://gitlab.example.com/team/deploy.git
+  gumleaf.git.file: web/docker-compose.yml
+  gumleaf.git.write: merge-request
+  gumleaf.merge_request.reviewers: alice,bob
+```
+
+Where to open it comes from the matching `credentials` entry, the same way
+the token does. Labels only pick the people:
+
+```yaml
+credentials:
+  - url: https://gitlab.example.com/team/
+    token_env: GIT_TOKEN
+    merge_request:
+      provider: gitlab        # not needed for github.com, gitlab.com, ...
+      reviewers: [lead]       # used when the labels name nobody
+    require_merge_request: true
+```
+
+`require_merge_request` sends every bump for those repos through a merge
+request, whatever the labels say. Anyone who can deploy a stack can set
+its labels, so this is how you keep a protected branch protected. If
+several containers point at the same repo and branch and one of them asks
+for a merge request, they all get one, with the people from all of them.
+
 ### Config reference
 
 Per repository, under `repositories:`
@@ -296,6 +330,8 @@ Discovery and credentials
 | `docker_host` | `DOCKER_HOST`, then `unix:///var/run/docker.sock` | Docker API for discovery. `unix://`, `tcp://`, `http://` or `https://`. |
 | `credentials[].url` | required | URL prefix, matched on whole path segments. The longest match wins. |
 | `credentials[].token_env`, `token_file`, `ssh_key_file`, `ssh_passphrase_env` | | Same as `auth.*` above. Leave all out to allow a repo that needs no auth. |
+| `credentials[].merge_request` | | Same keys as `merge_request` above, for discovered repos whose labels ask for [merge requests](#merge-requests-from-labels). |
+| `credentials[].require_merge_request` | `false` | Open merge requests for every discovered repo under this URL, even when its labels say `push`. |
 
 Discovered repos are named after their URL, e.g. `github.com-you-deploy`.
 You need `repositories`, `discovery: docker`, or both.
