@@ -58,11 +58,10 @@ func (j job) propose(ctx context.Context, path string, data []byte, bumps []Bump
 		return nil
 	}
 	mr, err := j.requests.Open(ctx, domain.NewMergeRequest{Source: branch, Target: j.base, Title: title, Body: body + requestFooter})
-	if err != nil {
-		return err
+	if mr.URL != "" {
+		j.log.Info("opened merge request", "file", path, "url", mr.URL, "commit", hash)
 	}
-	j.log.Info("opened merge request", "file", path, "url", mr.URL, "commit", hash)
-	return nil
+	return err
 }
 
 // branchFor names the branch for a compose file, stable across checks:

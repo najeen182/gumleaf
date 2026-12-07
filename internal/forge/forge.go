@@ -36,6 +36,10 @@ type Options struct {
 	RepoURL  string
 	Token    string
 	HTTP     *http.Client
+	// Assignees and Reviewers are set on requests gumleaf opens: usernames,
+	// or account IDs on Bitbucket, which has no assignees.
+	Assignees []string
+	Reviewers []string
 }
 
 // New returns a Client for opts.
@@ -59,17 +63,24 @@ func New(opts Options) (Client, error) {
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: requestTimeout}
 	}
-	a := api{base: base, client: httpClient}
-	switch provider {
+	p, err := newProvider(provider, api{base: base, client: httpClient}, loc, opts.Token)
+	if err != nil {
+		return nil, err
+	}
+	return withPeople{provider: p, assignees: opts.Assignees, reviewers: opts.Reviewers}, nil
+}
+
+func newProvider(name string, a api, loc location, token string) (provider, error) {
+	switch name {
 	case GitHub:
-		return newGitHub(a, loc, opts.Token)
+		return newGitHub(a, loc, token)
 	case GitLab:
-		return newGitLab(a, loc, opts.Token), nil
+		return newGitLab(a, loc, token), nil
 	case Gitea:
-		return newGitea(a, loc, opts.Token)
+		return newGitea(a, loc, token)
 	case Bitbucket:
-		return newBitbucket(a, loc, opts.Token)
+		return newBitbucket(a, loc, token)
 	default:
-		return nil, fmt.Errorf("unknown merge request provider %q: use %s, %s, %s or %s", provider, GitHub, GitLab, Gitea, Bitbucket)
+		return nil, fmt.Errorf("unknown merge request provider %q: use %s, %s, %s or %s", name, GitHub, GitLab, Gitea, Bitbucket)
 	}
 }
