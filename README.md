@@ -10,6 +10,14 @@ committing to Git, the way Argo CD Image Updater does for Kubernetes.
 
 Koalas only eat fresh gum leaves. gumleaf does the same for your images.
 
+<p align="center">
+  <img src="assets/demo.gif" alt="gumleaf dry run finding nginx 1.27.0 can move to 1.27.5 in its own example compose file" width="800">
+</p>
+
+<sub>A dry run against this repo's own
+[example](examples/portainer/web/docker-compose.yml). Without `-dry-run`,
+gumleaf commits the new tag.</sub>
+
 ## Why
 
 I run a handful of servers with plain Docker Compose and keep the compose
