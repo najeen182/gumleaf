@@ -26,7 +26,14 @@ func (r *Repo) Sync(ctx context.Context) error {
 	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
 		return fmt.Errorf("fetch %s: %w", r.opts.URL, err)
 	}
+	return r.reset()
+}
 
+// reset points the local branch at the last fetched remote branch and
+// discards every local change.
+func (r *Repo) reset() error {
+	local := plumbing.NewBranchReferenceName(r.opts.Branch)
+	remote := plumbing.NewRemoteReferenceName(remoteName, r.opts.Branch)
 	ref, err := r.git.Reference(remote, true)
 	if err != nil {
 		return fmt.Errorf("find remote branch %s: %w", r.opts.Branch, err)

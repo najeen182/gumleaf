@@ -42,6 +42,19 @@ func (r *Repo) WriteFile(path string, data []byte) error {
 // CommitAndPush commits paths with message and pushes the branch. It returns
 // the new commit hash.
 func (r *Repo) CommitAndPush(ctx context.Context, message string, paths ...string) (string, error) {
+	hash, err := r.commit(message, paths...)
+	if err != nil {
+		return "", err
+	}
+	branch := "refs/heads/" + r.opts.Branch
+	if err := r.push(ctx, branch+":"+branch); err != nil {
+		return "", fmt.Errorf("push %s: %w", r.opts.Branch, err)
+	}
+	return hash, nil
+}
+
+// commit stages paths and commits them on the current branch.
+func (r *Repo) commit(message string, paths ...string) (string, error) {
 	wt, err := r.git.Worktree()
 	if err != nil {
 		return "", fmt.Errorf("open worktree: %w", err)
@@ -64,17 +77,15 @@ func (r *Repo) CommitAndPush(ctx context.Context, message string, paths ...strin
 	if err != nil {
 		return "", fmt.Errorf("commit: %w", err)
 	}
+	return hash.String(), nil
+}
 
-	branch := "refs/heads/" + r.opts.Branch
-	err = r.git.PushContext(ctx, &git.PushOptions{
+func (r *Repo) push(ctx context.Context, refspec string) error {
+	return r.git.PushContext(ctx, &git.PushOptions{
 		RemoteName: remoteName,
 		Auth:       r.opts.Auth,
-		RefSpecs:   []config.RefSpec{config.RefSpec(branch + ":" + branch)},
+		RefSpecs:   []config.RefSpec{config.RefSpec(refspec)},
 	})
-	if err != nil {
-		return "", fmt.Errorf("push %s: %w", r.opts.Branch, err)
-	}
-	return hash.String(), nil
 }
 
 func checkPath(path string) error {
