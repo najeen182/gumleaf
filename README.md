@@ -199,6 +199,8 @@ repositories:
     compose_files: [web/docker-compose.yml]
     merge_request:
       provider: gitlab        # github, gitlab, gitea or bitbucket
+      assignees: [you]        # optional, usernames
+      reviewers: [alice, bob]
 ```
 
 Each compose file gets its own branch, `gumleaf/web-docker-compose.yml`, and
@@ -222,6 +224,12 @@ be HTTPS. The token needs to be allowed to push branches and open requests:
 `api` scope on GitLab, pull requests read and write on GitHub. gumleaf uses
 the repository's HTTPS token unless you set `merge_request.token_env` or
 `token_file`, which you need with an SSH remote.
+
+Assignees and reviewers are set when gumleaf opens a request. Updates leave
+them alone, so whatever you change by hand sticks. Bitbucket only has
+reviewers, given as account IDs (`557058:...`) or UUIDs (`{...}`) rather
+than usernames. If someone can't be assigned, say a username that doesn't
+exist, the request still opens and the error is logged.
 
 ### Finding repos from container labels
 
@@ -274,6 +282,7 @@ Per repository, under `repositories:`
 | `merge_request.provider` | from the host | `github`, `gitlab`, `gitea` or `bitbucket`. Turns on [merge requests](#merge-requests-instead-of-pushing). |
 | `merge_request.api_url` | from the host | The host's API, HTTPS only. |
 | `merge_request.token_env`, `merge_request.token_file` | the repo's token | API token for opening requests. |
+| `merge_request.assignees`, `merge_request.reviewers` | | Usernames to set on new requests, up to 20 each. Bitbucket takes reviewers only, by account ID. |
 
 Use one of `token_env`, `token_file` or `ssh_key_file` per repo. Secrets never
 go in `gumleaf.yml` itself. A repo without `auth` uses the matching

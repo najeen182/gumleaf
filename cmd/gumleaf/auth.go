@@ -18,7 +18,8 @@ func requestsFor(spec targets.Spec) (app.MergeRequests, error) {
 	if err != nil {
 		return nil, err
 	}
-	return forge.New(forge.Options{Provider: m.Provider, APIURL: m.APIURL, RepoURL: spec.URL, Token: token})
+	return forge.New(forge.Options{Provider: m.Provider, APIURL: m.APIURL, RepoURL: spec.URL, Token: token,
+		Assignees: m.Assignees, Reviewers: m.Reviewers})
 }
 
 // gitAuth picks SSH or token auth. With neither configured it returns nil,

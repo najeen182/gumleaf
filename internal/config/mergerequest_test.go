@@ -23,6 +23,10 @@ repositories:
 		{"https://git.example.com/you/deploy.git", "{ provider: svn }", false},
 		{"https://git.example.com/you/deploy.git", "{ provider: gitea, api_url: http://git.example.com/api/v1 }", false},
 		{"https://github.com/you/deploy.git", "{ token_env: A, token_file: /b }", false},
+		{"https://github.com/you/deploy.git", "{ assignees: [you], reviewers: [alice, bob-2] }", true},
+		{"https://github.com/you/deploy.git", "{ reviewers: [\"alice; rm\"] }", false},
+		{"https://bitbucket.org/you/deploy.git", "{ reviewers: [\"557058:c0b1\", \"{d2b5-11}\"] }", true},
+		{"https://bitbucket.org/you/deploy.git", "{ assignees: [you] }", false},
 	}
 	for _, tt := range tests {
 		_, err := Parse([]byte(fmt.Sprintf(base, tt.url, tt.block)), "test")

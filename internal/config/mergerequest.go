@@ -21,6 +21,10 @@ type MergeRequest struct {
 	APIURL    string `yaml:"api_url"`
 	TokenEnv  string `yaml:"token_env"`
 	TokenFile string `yaml:"token_file"`
+	// Assignees and Reviewers are set when a request is opened: usernames,
+	// or account IDs on Bitbucket, which has no assignees.
+	Assignees []string `yaml:"assignees"`
+	Reviewers []string `yaml:"reviewers"`
 }
 
 // Token returns the API token: the request's own, or else the repository's
@@ -53,5 +57,13 @@ func (m MergeRequest) validate(repoURL string) error {
 	if m.TokenEnv != "" && m.TokenFile != "" {
 		errs = append(errs, errors.New("merge_request: set only one of token_env or token_file"))
 	}
+	provider := m.Provider
+	if provider == "" {
+		provider = forge.Detect(repoURL)
+	}
+	if provider == forge.Bitbucket && len(m.Assignees) > 0 {
+		errs = append(errs, errors.New("merge_request.assignees: Bitbucket pull requests have no assignees, use reviewers"))
+	}
+	errs = append(errs, checkPeople("assignees", m.Assignees), checkPeople("reviewers", m.Reviewers))
 	return errors.Join(errs...)
 }
