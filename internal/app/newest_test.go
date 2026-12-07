@@ -59,3 +59,31 @@ func TestBuildDatesReadOncePerTag(t *testing.T) {
 		t.Error("tag outside allow-tags was read")
 	}
 }
+
+// Services sharing an image through an anchor move together, even when
+// only one of them carries the labels.
+func TestSharedAnchorBumpedOnce(t *testing.T) {
+	stack := `x-app: &x-app
+  image: api:develop-aaa
+services:
+  queue:
+    <<: *x-app
+  php:
+    <<: *x-app
+    labels:
+      - gumleaf.strategy=newest-build
+      - gumleaf.allow-tags=^develop-[a-z]+$$
+`
+	repo := &fakeRepo{files: map[string]string{buildFile: stack}}
+	if err := newUpdater(repo, buildFile).RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := repo.files[buildFile]
+	if strings.Count(got, "api:develop-bbb") != 1 || len(repo.commits) != 1 {
+		t.Fatalf("anchor not bumped once:\n%s", got)
+	}
+	msg := repo.commits[0].message
+	if !strings.Contains(msg, "queue: api:develop-aaa -> api:develop-bbb") || !strings.Contains(msg, "php: api:develop-aaa -> api:develop-bbb") {
+		t.Errorf("commit message misses a service:\n%s", msg)
+	}
+}

@@ -38,7 +38,7 @@ func TestRunOnceCommitsBumps(t *testing.T) {
 	if repo.synced != 1 || len(repo.commits) != 1 {
 		t.Fatalf("synced %d times, %d commits", repo.synced, len(repo.commits))
 	}
-	if subject := strings.SplitN(repo.commits[0].message, "\n", 2)[0]; subject != "bump 2 images in "+stackFile {
+	if subject := strings.SplitN(repo.commits[0].message, "\n", 2)[0]; subject != "bump 2 services in "+stackFile {
 		t.Errorf("subject = %q", subject)
 	}
 }

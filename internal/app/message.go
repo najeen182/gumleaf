@@ -9,7 +9,7 @@ import (
 
 const (
 	singleSubject = "bump %s to %s"
-	multiSubject  = "bump %d images in %s"
+	multiSubject  = "bump %d services in %s"
 	bumpLine      = "%s: %s -> %s\n"
 	fileLine      = "\nfile: %s\n"
 )
