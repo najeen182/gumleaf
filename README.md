@@ -21,6 +21,49 @@ stays someone else's job.
 
 gumleaf doesn't need the Docker socket. The one exception is optional label
 discovery, and even then it only lists containers through a read-only proxy.
+It only changes Git: redeploying after a commit is up to Portainer, CI or
+whatever you already use. See [Limitations](#limitations) for what it
+doesn't cover.
+
+## Quick start
+
+About five minutes, with a GitHub repo you can push to.
+
+1. Commit a compose file with an old tag to that repo, as
+   `docker-compose.yml` on `main`:
+
+   ```yaml
+   services:
+     web:
+       image: nginx:1.27.0
+       labels:
+         gumleaf.strategy: semver
+         gumleaf.constraint: "~1.27"
+         gumleaf.allow-tags: ^\d+\.\d+\.\d+$$
+   ```
+
+2. Create a fine-grained token for that repo with **Contents: read and
+   write**, and `export GIT_TOKEN=github_pat_...`.
+
+3. See what gumleaf would do, without changing anything:
+
+   ```sh
+   docker run --rm -e GIT_TOKEN -e GUMLEAF_CONFIG='
+   repositories:
+     - url: https://github.com/you/your-repo.git
+       auth: { token_env: GIT_TOKEN }
+       compose_files: [docker-compose.yml]
+   ' ghcr.io/najeen182/gumleaf:0.4.0 run -once -dry-run
+   ```
+
+   It logs a `newer image` line for `web`, from `1.27.0` to the latest
+   1.27 patch.
+
+4. Run the same command without `-dry-run`. The repo gets a commit,
+   `bump web to nginx:1.27.x`, that changes only the tag.
+
+[Running it](#running-it) shows how to keep gumleaf running next to your
+other services.
 
 ## How it looks
 
@@ -364,6 +407,18 @@ Host keys are always checked.
 
 ## How it works
 
+```mermaid
+flowchart LR
+  subgraph gumleaf
+    check[every interval] --> pick[pick the next tag<br/>per service]
+  end
+  git[(Git repo<br/>compose files)] -->|fetch| check
+  docker[Docker, optional<br/>through a socket proxy] -.->|gumleaf.git.* labels| check
+  registry[Registries] -->|tags, build dates| pick
+  pick -->|commit and push,<br/>or merge request| git
+  git -->|redeploy| deployer[Portainer, CI, ...]
+```
+
 Every interval gumleaf works out which repos to check (the list, plus any
 found on container labels), then fetches each one and resets its own clone to
 the remote branch. A repo is cloned the first time it's needed. For each
@@ -377,8 +432,10 @@ carry on, and it's tried again next time.
 
 - Discovery only sees running containers. A stack that's stopped isn't
   checked until it's up again.
-- Merge requests are set per entry in `repositories`. Repos found through
-  discovery are always pushed to.
+- Anyone who can deploy a stack can point its `gumleaf.git.*` labels at a
+  repo, as long as a `credentials` entry matches it. Keep those entries
+  narrow, and set `require_merge_request` where a branch must stay
+  protected.
 - Image tags with variables (`nginx:${TAG}`) are skipped.
 - A digest pinned next to a tag (`nginx:1.27@sha256:...`) is dropped on bump.
 - Docker Hub limits anonymous requests. Log in if you watch many images.
