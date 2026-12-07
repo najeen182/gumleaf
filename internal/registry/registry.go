@@ -20,6 +20,7 @@ type Client struct {
 	timeout  time.Duration
 	keychain authn.Keychain
 	options  []name.Option
+	pullers  *pullers
 }
 
 // New returns a Client. A zero timeout falls back to DefaultTimeout.
@@ -27,7 +28,11 @@ func New(timeout time.Duration, opts ...name.Option) *Client {
 	if timeout <= 0 {
 		timeout = DefaultTimeout
 	}
-	return &Client{timeout: timeout, keychain: authn.DefaultKeychain, options: opts}
+	keychain := authn.DefaultKeychain
+	return &Client{
+		timeout: timeout, keychain: keychain, options: opts,
+		pullers: &pullers{keychain: keychain, now: time.Now},
+	}
 }
 
 // Tags returns every tag published for repository, e.g. "nginx" or
