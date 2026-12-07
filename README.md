@@ -53,7 +53,7 @@ Services without a `gumleaf.strategy` label are left alone.
 
 | Label | Meaning |
 |---|---|
-| `gumleaf.strategy` | How to pick the next tag. Only `semver` for now. |
+| `gumleaf.strategy` | How to pick the next tag: `semver` or `newest-build`. |
 | `gumleaf.constraint` | A semver range: `~1.27`, `^2`, `>=1.4, <2`. Empty means newest stable. |
 | `gumleaf.allow-tags` | A regex a tag must match. Remember `$$` for `$` in compose files. |
 | `gumleaf.tag-suffix` | A variant like `-alpine`. Only tags ending in it count, and it's ignored when comparing versions. |
@@ -74,6 +74,23 @@ For variant tags, set the suffix. This moves `nginx:1.27-alpine` to
       gumleaf.constraint: "~1.27"
       gumleaf.tag-suffix: -alpine
 ```
+
+For tags without a version, like the `develop-9455d490` your CI pushes on
+every merge, use `newest-build`. It picks the tag whose image was built last,
+going by the build date in the image itself:
+
+```yaml
+    image: registry.example.com/team/api:develop-33877ec3
+    labels:
+      gumleaf.strategy: newest-build
+      gumleaf.allow-tags: ^develop-[0-9a-f]{8}$$
+```
+
+`allow-tags` is required here. It keeps moving tags like `develop-latest` and
+other branches out, and it's how many tags gumleaf has to look at: it reads
+the build date of each matching tag once, then remembers it. A tag pushed a
+second time keeps its first date until gumleaf restarts. Images built with
+a fixed date, as some reproducible builds do, can't be told apart.
 
 If you'd rather not touch the compose file, put a `.gumleaf.yml` next to it.
 It overrides the labels:
@@ -276,7 +293,7 @@ carry on, and it's tried again next time.
 
 ## Planned
 
-- `digest`, `regex` and `latest` strategies
+- `digest` strategy, for tags like `stable` that are pushed again in place
 - Opening a pull request instead of pushing to the branch
 
 ## License
