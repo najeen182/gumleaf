@@ -41,7 +41,8 @@ func (m MergeRequest) Token(repo Auth) (string, error) {
 	return token, err
 }
 
-func (m MergeRequest) validate(repoURL string) error {
+// Validate checks the settings for a repository at repoURL.
+func (m MergeRequest) Validate(repoURL string) error {
 	var errs []error
 	switch {
 	case m.Provider == "" && forge.Detect(repoURL) == "":
