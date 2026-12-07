@@ -41,11 +41,11 @@ func Parse(data []byte) ([]Service, error) {
 	var out []Service
 	for i := 0; i+1 < len(services.Content); i += 2 {
 		name, body := services.Content[i].Value, services.Content[i+1]
-		image := lookup(body, keyImage)
+		image := field(body, keyImage)
 		if image == nil || image.Kind != yaml.ScalarNode {
 			continue
 		}
-		labels, err := readLabels(lookup(body, keyLabels))
+		labels, err := readLabels(field(body, keyLabels))
 		if err != nil {
 			return nil, fmt.Errorf("service %s: %w", name, err)
 		}
