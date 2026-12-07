@@ -187,6 +187,42 @@ Each token or key needs write access to its own repo and nothing else. A
 fine-grained GitHub token, a GitLab project access token or a deploy key with
 write access all work.
 
+### Merge requests instead of pushing
+
+If the branch is protected, or you want someone to look at each bump before
+it deploys, let gumleaf open a merge request instead:
+
+```yaml
+repositories:
+  - url: https://gitlab.example.com/team/deploy.git
+    auth: { token_env: GIT_TOKEN }
+    compose_files: [web/docker-compose.yml]
+    merge_request:
+      provider: gitlab        # github, gitlab, gitea or bitbucket
+```
+
+Each compose file gets its own branch, `gumleaf/web-docker-compose.yml`, and
+one merge request (a pull request on GitHub, Gitea and Bitbucket). When a
+newer image shows up while it's still open, gumleaf force-pushes the branch
+and updates the request rather than opening another. Merging is up to you.
+If you close one without merging, gumleaf leaves those versions alone and
+only opens a new request once something newer appears.
+
+| Host | `provider` | Notes |
+|---|---|---|
+| GitHub, GitHub Enterprise | `github` | |
+| GitLab, gitlab.com or self-hosted | `gitlab` | Subgroups work. |
+| Gitea, Forgejo, Codeberg | `gitea` | |
+| Bitbucket Cloud | `bitbucket` | Push with `auth.username: x-token-auth` and a repository access token. |
+
+`provider` can be left out for github.com, gitlab.com, bitbucket.org and
+codeberg.org. The API address comes from the repository's host
+(`https://<host>/api/v4` for GitLab); set `api_url` if yours differs. It must
+be HTTPS. The token needs to be allowed to push branches and open requests:
+`api` scope on GitLab, pull requests read and write on GitHub. gumleaf uses
+the repository's HTTPS token unless you set `merge_request.token_env` or
+`token_file`, which you need with an SSH remote.
+
 ### Finding repos from container labels
 
 If you'd rather not list repos in gumleaf's config at all, let each service
@@ -234,6 +270,10 @@ Per repository, under `repositories:`
 | `auth.token_file` | | File holding an HTTPS token, e.g. a Docker secret. |
 | `auth.ssh_key_file` | | Private key for SSH URLs. |
 | `auth.ssh_passphrase_env` | | Environment variable with the key's passphrase, if it has one. |
+| `auth.username` | `x-access-token` | Username sent with an HTTPS token. Only Bitbucket cares: use `x-token-auth`. |
+| `merge_request.provider` | from the host | `github`, `gitlab`, `gitea` or `bitbucket`. Turns on [merge requests](#merge-requests-instead-of-pushing). |
+| `merge_request.api_url` | from the host | The host's API, HTTPS only. |
+| `merge_request.token_env`, `merge_request.token_file` | the repo's token | API token for opening requests. |
 
 Use one of `token_env`, `token_file` or `ssh_key_file` per repo. Secrets never
 go in `gumleaf.yml` itself. A repo without `auth` uses the matching
@@ -292,6 +332,8 @@ carry on, and it's tried again next time.
 
 - Discovery only sees running containers. A stack that's stopped isn't
   checked until it's up again.
+- Merge requests are set per entry in `repositories`. Repos found through
+  discovery are always pushed to.
 - Image tags with variables (`nginx:${TAG}`) are skipped.
 - A digest pinned next to a tag (`nginx:1.27@sha256:...`) is dropped on bump.
 - Docker Hub limits anonymous requests. Log in if you watch many images.
@@ -299,7 +341,6 @@ carry on, and it's tried again next time.
 ## Planned
 
 - `digest` strategy, for tags like `stable` that are pushed again in place
-- Opening a pull request instead of pushing to the branch
 
 ## License
 
