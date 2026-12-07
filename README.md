@@ -137,7 +137,7 @@ token for the GitHub repo, an SSH key for the GitLab one.
 ```yaml
 services:
   gumleaf:
-    image: ghcr.io/najeen182/gumleaf:0.2.1
+    image: ghcr.io/najeen182/gumleaf:0.3.0
     restart: unless-stopped
     environment:
       GIT_TOKEN: ${GIT_TOKEN}
@@ -162,7 +162,7 @@ environment variable, inline in gumleaf's own compose file:
 ```yaml
 services:
   gumleaf:
-    image: ghcr.io/najeen182/gumleaf:0.2.1
+    image: ghcr.io/najeen182/gumleaf:0.3.0
     environment:
       GIT_TOKEN: ${GIT_TOKEN}
       GUMLEAF_CONFIG: |
