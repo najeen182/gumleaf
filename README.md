@@ -92,6 +92,11 @@ the build date of each matching tag once, then remembers it. A tag pushed a
 second time keeps its first date until gumleaf restarts. Images built with
 a fixed date, as some reproducible builds do, can't be told apart.
 
+Images shared through a YAML anchor (`<<: *x-app`) are bumped once, in the
+anchor, and every service using it moves along. The labels only need to be
+on one of those services. Mind that a service's own `labels` replace the
+anchor's, as in Compose.
+
 If you'd rather not touch the compose file, put a `.gumleaf.yml` next to it.
 It overrides the labels:
 
