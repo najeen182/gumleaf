@@ -19,6 +19,10 @@ type Repo interface {
 // Opener clones or opens the repository a Spec describes.
 type Opener func(ctx context.Context, spec Spec) (Repo, error)
 
+// RequestsFor makes the merge request client for a Spec in merge request
+// mode.
+type RequestsFor func(spec Spec) (app.MergeRequests, error)
+
 // LabelLister lists the labels of running containers that carry label.
 type LabelLister interface {
 	LabelsWith(ctx context.Context, label string) ([]map[string]string, error)
@@ -32,6 +36,7 @@ type Source struct {
 	Docker      LabelLister // nil turns discovery off
 	Credentials []config.Credential
 	Open        Opener
+	Requests    RequestsFor
 	Log         *slog.Logger
 	repos       map[string]Repo
 	warned      map[string]bool
@@ -44,11 +49,15 @@ func (s *Source) Targets(ctx context.Context) ([]app.Target, error) {
 	targets := make([]app.Target, 0, len(specs))
 	for _, spec := range specs {
 		repo, err := s.repo(ctx, spec)
+		var requests app.MergeRequests
+		if err == nil && spec.MergeRequest != nil {
+			requests, err = s.Requests(spec)
+		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", spec.Name, err))
 			continue
 		}
-		targets = append(targets, app.Target{Name: spec.Name, Repo: repo, Files: spec.Files})
+		targets = append(targets, app.Target{Name: spec.Name, Repo: repo, Files: spec.Files, Base: spec.Branch, Requests: requests})
 	}
 	return targets, errors.Join(errs...)
 }

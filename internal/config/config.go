@@ -50,6 +50,8 @@ type Repository struct {
 	Branch       string   `yaml:"branch"`
 	Auth         Auth     `yaml:"auth"`
 	ComposeFiles []string `yaml:"compose_files"`
+	// MergeRequest, when set, proposes bumps instead of pushing them.
+	MergeRequest *MergeRequest `yaml:"merge_request"`
 }
 
 // Author is the identity used for commits.

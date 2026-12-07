@@ -10,6 +10,9 @@ import (
 // Auth says where Git credentials come from. Secrets are never written in
 // gumleaf.yml itself, only the environment variable or file that holds them.
 type Auth struct {
+	// Username goes with an HTTPS token. Most hosts ignore it; Bitbucket
+	// access tokens need "x-token-auth".
+	Username         string `yaml:"username"`
 	TokenEnv         string `yaml:"token_env"`
 	TokenFile        string `yaml:"token_file"`
 	SSHKeyFile       string `yaml:"ssh_key_file"`

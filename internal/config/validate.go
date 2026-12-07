@@ -76,5 +76,8 @@ func (r Repository) validate() error {
 	if err := r.Auth.validate(); err != nil {
 		errs = append(errs, err)
 	}
+	if r.MergeRequest != nil {
+		errs = append(errs, r.MergeRequest.validate(r.URL))
+	}
 	return errors.Join(errs...)
 }

@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/go-git/go-git/v5/plumbing/transport"
-
 	"github.com/najeen182/gumleaf/internal/app"
 	"github.com/najeen182/gumleaf/internal/config"
 	"github.com/najeen182/gumleaf/internal/docker"
@@ -30,6 +28,7 @@ func newUpdater(cfg config.Config, dryRun bool) (*app.Updater, func() error, err
 		Static:      targets.FromConfig(cfg.Repositories),
 		Credentials: cfg.Credentials,
 		Open:        opener(cfg),
+		Requests:    requestsFor,
 		Log:         log,
 	}
 	if cfg.Discovery == config.DiscoveryDocker {
@@ -77,18 +76,4 @@ func dockerHost(configured string) string {
 		}
 	}
 	return docker.DefaultHost
-}
-
-// gitAuth picks SSH or token auth. With neither configured it returns nil,
-// which works for public HTTPS clones and local paths but not for pushing
-// to most hosts.
-func gitAuth(a config.Auth) (transport.AuthMethod, error) {
-	if a.SSHKeyFile != "" {
-		return gitops.SSHKeyAuth(a.SSHKeyFile, a.SSHPassphrase())
-	}
-	token, err := a.Token()
-	if err != nil || token == "" {
-		return nil, err
-	}
-	return gitops.TokenAuth(token), nil
 }

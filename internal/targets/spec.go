@@ -17,6 +17,8 @@ type Spec struct {
 	Branch string
 	Auth   config.Auth
 	Files  []string
+	// MergeRequest is set when bumps should be proposed, not pushed.
+	MergeRequest *config.MergeRequest
 }
 
 func (s Spec) key() string { return s.URL + "#" + s.Branch }
@@ -25,7 +27,8 @@ func (s Spec) key() string { return s.URL + "#" + s.Branch }
 func FromConfig(repos []config.Repository) []Spec {
 	specs := make([]Spec, 0, len(repos))
 	for _, r := range repos {
-		specs = append(specs, Spec{Name: r.Name, URL: r.URL, Branch: branchOr(r.Branch), Auth: r.Auth, Files: r.ComposeFiles})
+		specs = append(specs, Spec{Name: r.Name, URL: r.URL, Branch: branchOr(r.Branch), Auth: r.Auth,
+			Files: r.ComposeFiles, MergeRequest: r.MergeRequest})
 	}
 	return specs
 }
@@ -58,7 +61,8 @@ func Merge(groups ...[]Spec) []Spec {
 			i, ok := index[s.key()]
 			if !ok {
 				index[s.key()] = len(out)
-				out = append(out, Spec{Name: s.Name, URL: s.URL, Branch: s.Branch, Auth: s.Auth, Files: slices.Clone(s.Files)})
+				out = append(out, Spec{Name: s.Name, URL: s.URL, Branch: s.Branch, Auth: s.Auth,
+					Files: slices.Clone(s.Files), MergeRequest: s.MergeRequest})
 				continue
 			}
 			for _, f := range s.Files {

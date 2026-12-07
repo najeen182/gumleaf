@@ -20,6 +20,7 @@ type Repo interface {
 	ReadFile(path string) ([]byte, error)
 	WriteFile(path string, data []byte) error
 	CommitAndPush(ctx context.Context, message string, paths ...string) (string, error)
+	PushBranch(ctx context.Context, branch, message string, paths ...string) (string, error)
 }
 
 // Target is one repository and the compose files to watch in it.
@@ -27,6 +28,10 @@ type Target struct {
 	Name  string
 	Repo  Repo
 	Files []string
+	// Base is the branch bumps are proposed against.
+	Base string
+	// Requests, when set, turns pushing into opening merge requests.
+	Requests MergeRequests
 }
 
 // Source returns the repositories to check. It is asked again on every
@@ -62,7 +67,8 @@ func (u *Updater) RunOnce(ctx context.Context) error {
 		u.builds = newBuildCache(u.Registry)
 	}
 	for _, target := range targets {
-		j := job{repo: target.Repo, tags: tags, builds: u.builds, log: u.Log.With("repo", target.Name), dryRun: u.DryRun}
+		j := job{repo: target.Repo, tags: tags, builds: u.builds, log: u.Log.With("repo", target.Name), dryRun: u.DryRun,
+			base: target.Base, requests: target.Requests}
 		if err := j.run(ctx, target.Files); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", target.Name, err))
 		}

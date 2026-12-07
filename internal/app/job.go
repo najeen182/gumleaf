@@ -18,6 +18,9 @@ type job struct {
 	builds BuildDater
 	log    *slog.Logger
 	dryRun bool
+	// base and requests are set in merge request mode.
+	base     string
+	requests MergeRequests
 }
 
 // run syncs the repository and processes each compose file in it.
@@ -57,6 +60,9 @@ func (j job) processFile(ctx context.Context, path string) error {
 	}
 	if j.dryRun {
 		return bumpErr
+	}
+	if j.requests != nil {
+		return errors.Join(bumpErr, j.propose(ctx, path, updated, bumps))
 	}
 
 	if err := j.repo.WriteFile(path, updated); err != nil {

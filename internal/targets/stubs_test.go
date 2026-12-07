@@ -19,6 +19,10 @@ func (r *stubRepo) Sync(context.Context) error      { return nil }
 func (r *stubRepo) ReadFile(string) ([]byte, error) { return nil, nil }
 func (r *stubRepo) WriteFile(string, []byte) error  { return nil }
 func (r *stubRepo) Close() error                    { r.closed = true; return nil }
+func (r *stubRepo) PushBranch(context.Context, string, string, ...string) (string, error) {
+	return "", nil
+}
+
 func (r *stubRepo) CommitAndPush(context.Context, string, ...string) (string, error) {
 	return "", nil
 }
