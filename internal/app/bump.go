@@ -61,7 +61,13 @@ func (j job) nextImage(ctx context.Context, svc compose.Service, override map[st
 	if err != nil {
 		return "", false, err
 	}
-	next, found, err := strategy.Next(policy, tag, tags)
+	var next string
+	var found bool
+	if policy.Strategy == domain.StrategyNewestBuild {
+		next, found, err = j.nextNewestBuild(ctx, repository, tag, tags, policy.AllowTags)
+	} else {
+		next, found, err = strategy.Next(policy, tag, tags)
+	}
 	if err != nil || !found {
 		return "", false, err
 	}

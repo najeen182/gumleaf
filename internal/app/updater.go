@@ -44,10 +44,12 @@ func (s StaticSource) Targets(context.Context) ([]Target, error) { return s, nil
 // Updater finds newer images for compose services and commits the bumps.
 type Updater struct {
 	Source   Source
-	Registry TagLister
+	Registry Registry
 	Log      *slog.Logger
 	// DryRun logs what would change without writing or pushing.
 	DryRun bool
+
+	builds *buildCache
 }
 
 // RunOnce checks every repository. A broken repository or file does not stop
@@ -56,8 +58,11 @@ func (u *Updater) RunOnce(ctx context.Context) error {
 	targets, err := u.Source.Targets(ctx)
 	errs := []error{err}
 	tags := newTagCache(u.Registry)
+	if u.builds == nil {
+		u.builds = newBuildCache(u.Registry)
+	}
 	for _, target := range targets {
-		j := job{repo: target.Repo, tags: tags, log: u.Log.With("repo", target.Name), dryRun: u.DryRun}
+		j := job{repo: target.Repo, tags: tags, builds: u.builds, log: u.Log.With("repo", target.Name), dryRun: u.DryRun}
 		if err := j.run(ctx, target.Files); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", target.Name, err))
 		}

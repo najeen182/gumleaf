@@ -6,8 +6,14 @@ import "regexp"
 // Strategy decides how the next tag for an image is chosen.
 type Strategy string
 
-// StrategySemver picks the highest semver tag allowed by the constraint.
-const StrategySemver Strategy = "semver"
+// Strategies gumleaf knows.
+const (
+	// StrategySemver picks the highest semver tag allowed by the constraint.
+	StrategySemver Strategy = "semver"
+	// StrategyNewestBuild picks the matching tag whose image was built last,
+	// for tags without a version such as "develop-9455d490".
+	StrategyNewestBuild Strategy = "newest-build"
+)
 
 // Policy is the update rule for a single service image.
 type Policy struct {

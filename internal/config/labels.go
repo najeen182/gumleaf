@@ -45,7 +45,8 @@ var suffixPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 var ErrNotManaged = errors.New("service not managed by gumleaf")
 
 var knownStrategies = map[domain.Strategy]bool{
-	domain.StrategySemver: true,
+	domain.StrategySemver:      true,
+	domain.StrategyNewestBuild: true,
 }
 
 // PolicyFromLabels reads a Policy from a service's labels.
@@ -67,12 +68,16 @@ func PolicyFromLabels(labels map[string]string) (domain.Policy, error) {
 	if suffix != "" && !suffixPattern.MatchString(suffix) {
 		return domain.Policy{}, fmt.Errorf("invalid %s %q", LabelTagSuffix, suffix)
 	}
-	return domain.Policy{
+	p := domain.Policy{
 		Strategy:   strategy,
 		Constraint: labels[LabelConstraint],
 		AllowTags:  allow,
 		TagSuffix:  suffix,
-	}, nil
+	}
+	if err := checkStrategy(p); err != nil {
+		return domain.Policy{}, err
+	}
+	return p, nil
 }
 
 func compilePattern(pattern string) (*regexp.Regexp, error) {

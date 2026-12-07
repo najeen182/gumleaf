@@ -26,6 +26,13 @@ func TestPolicyFromLabels(t *testing.T) {
 	}
 }
 
+func TestNewestBuildPolicy(t *testing.T) {
+	p, err := PolicyFromLabels(map[string]string{LabelStrategy: "newest-build", LabelAllowTags: "^develop-[0-9a-f]+$"})
+	if err != nil || p.Strategy != domain.StrategyNewestBuild || !p.AllowTags.MatchString("develop-9455d490") {
+		t.Errorf("got %+v, %v", p, err)
+	}
+}
+
 func TestPolicyFromLabelsErrors(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -36,6 +43,10 @@ func TestPolicyFromLabelsErrors(t *testing.T) {
 		{"unknown strategy", map[string]string{LabelStrategy: "yolo"}, nil},
 		{"bad regex", map[string]string{LabelStrategy: "semver", LabelAllowTags: "("}, nil},
 		{"bad suffix", map[string]string{LabelStrategy: "semver", LabelTagSuffix: "-alpine $x"}, nil},
+		{"newest-build without allow-tags", map[string]string{LabelStrategy: "newest-build"}, nil},
+		{"newest-build with constraint", map[string]string{
+			LabelStrategy: "newest-build", LabelAllowTags: "^develop-", LabelConstraint: "~1",
+		}, nil},
 		{"regex too long", map[string]string{
 			LabelStrategy: "semver", LabelAllowTags: strings.Repeat("a", maxPatternLen+1),
 		}, nil},

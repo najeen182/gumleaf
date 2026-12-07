@@ -15,6 +15,7 @@ import (
 type job struct {
 	repo   Repo
 	tags   TagLister
+	builds BuildDater
 	log    *slog.Logger
 	dryRun bool
 }
